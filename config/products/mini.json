@@ -1,0 +1,11 @@
+{
+  "produk": "NotaWarung Mini",
+  "fitur": {
+    "kategoriMenu": false,
+    "penandaPesanan": ["NOMOR_MEJA"],
+    "layarDapur": false,
+    "metodeBayar": ["TUNAI"],
+    "waktuBayar": "DI_AKHIR",
+    "eksporCsv": false
+  }
+}

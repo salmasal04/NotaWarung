@@ -1,0 +1,11 @@
+{
+  "produk": "NotaWarung Lengkap",
+  "fitur": {
+    "kategoriMenu": true,
+    "penandaPesanan": ["NOMOR_MEJA", "NOMOR_TELEPON"],
+    "layarDapur": true,
+    "metodeBayar": ["TUNAI", "QRIS", "TRANSFER"],
+    "waktuBayar": "DI_AKHIR",
+    "eksporCsv": true
+  }
+}

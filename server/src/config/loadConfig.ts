@@ -1,0 +1,40 @@
+import fs from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+
+const ProductConfigSchema = z.object({
+  produk: z.string().min(1),
+  fitur: z.object({
+    kategoriMenu: z.boolean(),
+    penandaPesanan: z.array(z.enum(["NOMOR_MEJA", "NOMOR_TELEPON"])).min(1),
+    layarDapur: z.boolean(),
+    metodeBayar: z.array(z.enum(["TUNAI", "QRIS", "TRANSFER"])).min(1),
+    waktuBayar: z.enum(["DI_AWAL", "DI_AKHIR"]),
+    eksporCsv: z.boolean()
+  })
+});
+
+export type ProductConfig = z.infer<typeof ProductConfigSchema>;
+
+export function loadProductConfig(): ProductConfig {
+  const configFile = process.env.PRODUCT_CONFIG || "mini.json";
+  const resolvedPath = path.isAbsolute(configFile)
+    ? configFile
+    : path.resolve(process.cwd(), "..", "config", "products", configFile);
+
+  if (!fs.existsSync(resolvedPath)) {
+    throw new Error(`Berkas konfigurasi produk tidak ditemukan: ${resolvedPath}`);
+  }
+
+  const raw = fs.readFileSync(resolvedPath, "utf-8");
+  const parsedJson = JSON.parse(raw);
+  const result = ProductConfigSchema.safeParse(parsedJson);
+
+  if (!result.success) {
+    throw new Error(
+      `Konfigurasi produk tidak valid (${resolvedPath}): ${result.error.message}`
+    );
+  }
+
+  return result.data;
+}

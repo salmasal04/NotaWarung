@@ -1,0 +1,11 @@
+{
+  "produk": "NotaWarung Dapur",
+  "fitur": {
+    "kategoriMenu": true,
+    "penandaPesanan": ["NOMOR_TELEPON"],
+    "layarDapur": true,
+    "metodeBayar": ["TUNAI", "QRIS"],
+    "waktuBayar": "DI_AWAL",
+    "eksporCsv": false
+  }
+}
