@@ -1,0 +1,161 @@
+// NotaWarung / WarungKu — skema tunggal untuk semua varian produk (SRS bagian Model domain).
+// Satu basis data per produk; kolom fitur opsional tetap ada meski tidak dipakai di sebagian varian.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  CASHIER
+  KITCHEN
+}
+
+enum OrderStatus {
+  NEW
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum Channel {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum PaymentMethod {
+  CASH
+  QRIS
+  BANK_TRANSFER
+}
+
+model Outlet {
+  id          Int      @id @default(autoincrement())
+  name        String
+  address     String?
+  qrisImage   String?
+  bankAccount String?
+  createdAt   DateTime @default(now())
+}
+
+model Staff {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  roles        Role[]
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Category {
+  id        Int        @id @default(autoincrement())
+  name      String
+  sortOrder Int        @default(0)
+  items     MenuItem[]
+}
+
+model MenuItem {
+  id          Int         @id @default(autoincrement())
+  name        String
+  price       Int // bilangan bulat rupiah
+  description String?
+  photoUrl    String?
+  soldOut     Boolean     @default(false)
+  categoryId  Int?
+  category    Category?   @relation(fields: [categoryId], references: [id])
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model DiningTable {
+  id       Int     @id @default(autoincrement())
+  number   Int     @unique
+  seats    Int     @default(4)
+  qrToken  String? @unique
+  orders   Order[]
+}
+
+model Order {
+  id           Int            @id @default(autoincrement())
+  code         String // unik per hari, mulai ulang tiap hari
+  orderDate    String // YYYY-MM-DD (Asia/Jakarta), kunci keunikan kode harian
+  channel      Channel
+  status       OrderStatus    @default(NEW)
+  customerName String?
+  cancelReason String?
+  total        Int            @default(0) // dihitung server, bilangan bulat rupiah
+  tableId      Int?
+  table        DiningTable?   @relation(fields: [tableId], references: [id])
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  items        OrderItem[]
+  payments     Payment[]
+  deliveryInfo DeliveryInfo?
+
+  @@unique([orderDate, code])
+  @@index([createdAt, status])
+}
+
+model OrderItem {
+  id         Int      @id @default(autoincrement())
+  orderId    Int
+  menuItemId Int
+  quantity   Int
+  unitPrice  Int // salinan harga saat dipesan
+  note       String?
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+
+  @@index([orderId])
+}
+
+model Payment {
+  id           Int           @id @default(autoincrement())
+  orderId      Int
+  method       PaymentMethod
+  amount       Int // bilangan bulat rupiah
+  cashReceived Int?
+  senderName   String?
+  paidAt       DateTime      @default(now())
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([paidAt])
+}
+
+model DeliveryInfo {
+  id            Int    @id @default(autoincrement())
+  orderId       Int    @unique
+  recipientName String
+  phone         String
+  address       String
+  fee           Int    @default(0)
+  order         Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Customer {
+  id          Int          @id @default(autoincrement())
+  name        String
+  phone       String       @unique
+  points      Int          @default(0)
+  pointEntries PointEntry[]
+}
+
+model PointEntry {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  points     Int
+  reason     String
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
