@@ -73,6 +73,17 @@ Arti respons:
 | `GET /api/reports/sales?from=YYYY-MM-DD&to=YYYY-MM-DD` | `OWNER` | mini, dapur, lengkap | Jumlah pesanan non-`CANCELLED`, pendapatan dari `Payment.amount`, per metode bayar, per kanal, 3 item terlaris. Default rentang: hari ini (Asia/Jakarta). |
 | `GET /api/reports/orders.csv?from=YYYY-MM-DD&to=YYYY-MM-DD` | `OWNER` | lengkap saja | Satu baris per item pesanan non-`CANCELLED`; menjawab `404` di `mini`/`dapur` (`FR-CFG-2`). |
 
+## API Menu, Pesanan, dan Akun Staf
+
+| Endpoint | Peran | Keterangan |
+|---|---|---|
+| `GET/POST /api/menu` | Baca: semua pengguna login. Tulis: `OWNER` | Daftar dan tambah menu (`name`, `price`, `description`, `photoUrl`). Alias lama: `/api/menu-items`. |
+| `PATCH /api/menu/{id}` | `OWNER` semua kolom; staf lain hanya `soldOut` | Ubah menu atau tandai habis/tersedia (`FR-MENU-01`, `FR-MENU-02`). |
+| `DELETE /api/menu/{id}` | `OWNER` | Hapus menu yang belum pernah dipesan; menu yang pernah dipesan ditolak `409` (`FR-MENU-01`). |
+| `PATCH /api/orders/{id}` | `CASHIER`, `OWNER` | Ganti daftar item `{ "items": [{ "menuItemId": 1, "quantity": 2 }] }`; hanya status `NEW` dan belum ada pembayaran (`FR-ORD-04`). |
+| `GET/POST /api/users` | `OWNER` | Daftar dan buat akun staf (`FR-USR-01`). |
+| `PATCH /api/users/{id}` | `OWNER` | Ubah nama/email/peran/kata sandi atau nonaktifkan akun (`active: false`). |
+
 Autentikasi memakai cookie `httpOnly` berumur 12 jam (`POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`). Tanpa sesi → `401`; peran bukan `OWNER` → `403`.
 
 ## Deployment & Catatan Layanan Gratis

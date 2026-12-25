@@ -72,6 +72,13 @@ async function main() {
     });
   }
 
+  // Seed memakai id eksplisit untuk sebagian tabel; sinkronkan sequence agar insert berikutnya tidak bentrok.
+  for (const tabel of ["Outlet", "Category", "MenuItem"]) {
+    await prisma.$executeRawUnsafe(
+      `SELECT setval(pg_get_serial_sequence('"${tabel}"', 'id'), COALESCE((SELECT MAX("id") FROM "${tabel}"), 0) + 1, false)`
+    );
+  }
+
   // Data contoh agar laporan rekap langsung bisa dicoba; dijalankan hanya jika belum ada pesanan.
   if ((await prisma.order.count()) === 0) {
     const sekarang = new Date();

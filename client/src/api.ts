@@ -38,6 +38,71 @@ export interface MenuItemApi {
   description: string | null;
   photoUrl: string | null;
   soldOut: boolean;
+  categoryId?: number | null;
+}
+
+export interface MasukanMenu {
+  name: string;
+  price: number;
+  description?: string | null;
+  photoUrl?: string | null;
+  categoryId?: number | null;
+  soldOut?: boolean;
+}
+
+export interface PenggunaApi {
+  id: number;
+  name: string;
+  email: string;
+  roles: Peran[];
+  active: boolean;
+}
+
+export interface MasukanPengguna {
+  name: string;
+  email: string;
+  password: string;
+  roles: Peran[];
+}
+
+export interface PerubahanPengguna {
+  name?: string;
+  email?: string;
+  password?: string;
+  roles?: Peran[];
+  active?: boolean;
+}
+
+export type StatusPesanan = "NEW" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
+
+export interface ItemPesananApi {
+  id: number;
+  menuItemId: number;
+  quantity: number;
+  unitPrice: number;
+  note?: string | null;
+  menuItem?: { name: string };
+}
+
+export interface PembayaranApi {
+  id: number;
+  method: "CASH" | "QRIS" | "BANK_TRANSFER";
+  amount: number;
+  paidAt?: string;
+}
+
+export interface OrderApi {
+  id: number;
+  code: string;
+  orderDate: string;
+  channel: "DINE_IN" | "TAKEAWAY" | "DELIVERY";
+  status: StatusPesanan;
+  customerName: string | null;
+  cancelReason?: string | null;
+  total: number;
+  createdAt: string;
+  items: ItemPesananApi[];
+  payments: PembayaranApi[];
 }
 
 // Bila frontend & API berbeda origin, isi VITE_API_BASE (mis. https://api.example.com).
@@ -101,10 +166,128 @@ export async function logout(): Promise<void> {
 }
 
 export async function ambilMenu(): Promise<MenuItemApi[]> {
-  const res = await fetch(urlApi("/api/menu-items"), DASAR_FETCH);
+  const res = await fetch(urlApi("/api/menu"), DASAR_FETCH);
   if (!res.ok) throw new Error("Gagal memuat menu");
   const data = (await res.json()) as { items: MenuItemApi[] };
   return data.items;
+}
+
+async function pesanGalat(res: Response, bawaan: string): Promise<string> {
+  const data = (await res.json().catch(() => ({}))) as { message?: string };
+  return data.message ?? bawaan;
+}
+
+export async function buatMenu(masukan: MasukanMenu): Promise<MenuItemApi> {
+  const res = await fetch(urlApi("/api/menu"), {
+    ...DASAR_FETCH,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(masukan)
+  });
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal membuat menu"));
+  const data = (await res.json()) as { item: MenuItemApi };
+  return data.item;
+}
+
+export async function ubahMenu(
+  id: number,
+  masukan: Partial<MasukanMenu>
+): Promise<MenuItemApi> {
+  const res = await fetch(urlApi(`/api/menu/${id}`), {
+    ...DASAR_FETCH,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(masukan)
+  });
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal mengubah menu"));
+  const data = (await res.json()) as { item: MenuItemApi };
+  return data.item;
+}
+
+export async function hapusMenu(id: number): Promise<void> {
+  const res = await fetch(urlApi(`/api/menu/${id}`), { ...DASAR_FETCH, method: "DELETE" });
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal menghapus menu"));
+}
+
+export async function ambilPengguna(): Promise<PenggunaApi[]> {
+  const res = await fetch(urlApi("/api/users"), DASAR_FETCH);
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal memuat akun staf"));
+  const data = (await res.json()) as { users: PenggunaApi[] };
+  return data.users;
+}
+
+export async function buatPengguna(masukan: MasukanPengguna): Promise<PenggunaApi> {
+  const res = await fetch(urlApi("/api/users"), {
+    ...DASAR_FETCH,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(masukan)
+  });
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal membuat akun staf"));
+  const data = (await res.json()) as { user: PenggunaApi };
+  return data.user;
+}
+
+export async function ubahPengguna(
+  id: number,
+  masukan: PerubahanPengguna
+): Promise<PenggunaApi> {
+  const res = await fetch(urlApi(`/api/users/${id}`), {
+    ...DASAR_FETCH,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(masukan)
+  });
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal mengubah akun staf"));
+  const data = (await res.json()) as { user: PenggunaApi };
+  return data.user;
+}
+
+export async function ambilPesanan(filter: {
+  from?: string;
+  to?: string;
+  status?: StatusPesanan;
+} = {}): Promise<OrderApi[]> {
+  const query = new URLSearchParams();
+  if (filter.from) query.set("from", filter.from);
+  if (filter.to) query.set("to", filter.to);
+  if (filter.status) query.set("status", filter.status);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  const res = await fetch(urlApi(`/api/orders${suffix}`), DASAR_FETCH);
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal memuat pesanan"));
+  const data = (await res.json()) as { orders: OrderApi[] };
+  return data.orders;
+}
+
+export async function ubahItemPesanan(
+  orderId: number,
+  items: { menuItemId: number; quantity: number; note?: string | null }[]
+): Promise<OrderApi> {
+  const res = await fetch(urlApi(`/api/orders/${orderId}`), {
+    ...DASAR_FETCH,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items })
+  });
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal mengubah item pesanan"));
+  const data = (await res.json()) as { order: OrderApi };
+  return data.order;
+}
+
+export async function ubahStatusPesanan(
+  orderId: number,
+  status: StatusPesanan,
+  cancelReason?: string
+): Promise<OrderApi> {
+  const res = await fetch(urlApi(`/api/orders/${orderId}/status`), {
+    ...DASAR_FETCH,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, ...(cancelReason ? { cancelReason } : {}) })
+  });
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal mengubah status pesanan"));
+  const data = (await res.json()) as { order: OrderApi };
+  return data.order;
 }
 
 export interface OrderDibuat {

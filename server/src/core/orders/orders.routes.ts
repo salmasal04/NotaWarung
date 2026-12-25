@@ -5,9 +5,11 @@ import { requireAuth, requireRole } from "../auth/auth.middleware.js";
 import {
   BuatOrderSchema,
   FilterOrderSchema,
+  UbahItemOrderSchema,
   UbahStatusSchema,
   buatOrder,
   daftarOrder,
+  ubahItemOrder,
   ubahStatus
 } from "./orders.service.js";
 
@@ -49,6 +51,32 @@ export function buatRouterOrders(ctx: AppContext): Router {
       } catch (err) {
         if (err instanceof ZodError) {
           res.status(400).json({ error: "VALIDATION_ERROR", message: "Data pesanan tidak valid" });
+          return;
+        }
+        next(err);
+      }
+    }
+  );
+
+  router.patch(
+    "/api/orders/:id",
+    auth,
+    requireRole("CASHIER", "OWNER"),
+    async (req, res, next) => {
+      try {
+        const id = idDariParam(req.params.id);
+        if (!id) {
+          res.status(400).json({ error: "VALIDATION_ERROR", message: "ID pesanan tidak valid" });
+          return;
+        }
+        const masukan = UbahItemOrderSchema.parse(req.body);
+        res.json({ order: await ubahItemOrder(ctx, id, masukan) });
+      } catch (err) {
+        if (err instanceof ZodError) {
+          res.status(400).json({
+            error: "VALIDATION_ERROR",
+            message: err.issues[0]?.message ?? "Data item pesanan tidak valid"
+          });
           return;
         }
         next(err);

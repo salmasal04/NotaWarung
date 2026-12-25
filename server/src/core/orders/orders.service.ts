@@ -45,6 +45,19 @@ export const UbahStatusSchema = z.object({
   cancelReason: z.string().min(1).optional()
 });
 
+// FR-ORD-04: daftar item pengganti; item yang tidak dicantumkan berarti dihapus.
+export const UbahItemOrderSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.number().int().positive(),
+        quantity: z.number().int().positive(),
+        note: z.string().trim().nullish()
+      })
+    )
+    .min(1, "Pesanan harus memiliki minimal satu item")
+});
+
 const URUTAN_STATUS = ["NEW", "PREPARING", "READY", "COMPLETED"] as const;
 
 export async function daftarOrder(ctx: AppContext, filter: z.infer<typeof FilterOrderSchema>) {
@@ -74,8 +87,11 @@ export async function buatOrder(ctx: AppContext, masukan: z.infer<typeof BuatOrd
   let total = masukan.delivery?.fee ?? 0;
   const itemData = masukan.items.map((item) => {
     const m = petaMenu.get(item.menuItemId);
-    if (!m || m.soldOut) {
-      throw new KesalahanDomain("MENU_UNAVAILABLE", 400, "Menu tidak ditemukan atau habis");
+    if (!m) {
+      throw new KesalahanDomain("MENU_NOT_FOUND", 400, "Menu tidak ditemukan");
+    }
+    if (m.soldOut) {
+      throw new KesalahanDomain("MENU_SOLD_OUT", 400, "Menu sedang habis");
     }
     const unitPrice = m.price;
     total += unitPrice * item.quantity;
@@ -159,4 +175,81 @@ export async function ubahStatus(
   }
 
   return ctx.prisma.order.update({ where: { id: orderId }, data: { status: masukan.status } });
+}
+
+// FR-ORD-04: ubah item hanya saat pesanan masih Diproses (NEW) dan belum dibayar.
+export async function ubahItemOrder(
+  ctx: AppContext,
+  orderId: number,
+  masukan: z.infer<typeof UbahItemOrderSchema>
+) {
+  const order = await ctx.prisma.order.findUnique({
+    where: { id: orderId },
+    include: { items: true, payments: true, deliveryInfo: true }
+  });
+  if (!order) {
+    throw new KesalahanDomain("ORDER_NOT_FOUND", 404, "Pesanan tidak ditemukan");
+  }
+  if (order.status !== "NEW") {
+    throw new KesalahanDomain(
+      "ORDER_NOT_EDITABLE",
+      409,
+      "Item pesanan hanya dapat diubah saat pesanan berstatus Diproses (NEW)"
+    );
+  }
+  if (order.payments.length > 0) {
+    throw new KesalahanDomain(
+      "ORDER_ALREADY_PAID",
+      409,
+      "Item pesanan tidak dapat diubah karena pesanan sudah memiliki pembayaran"
+    );
+  }
+
+  // Gabungkan menu yang sama agar satu menu tetap menjadi satu baris item.
+  const diminta = new Map<number, { quantity: number; note: string | null }>();
+  for (const item of masukan.items) {
+    const ada = diminta.get(item.menuItemId);
+    diminta.set(item.menuItemId, {
+      quantity: (ada?.quantity ?? 0) + item.quantity,
+      note: item.note ?? ada?.note ?? null
+    });
+  }
+
+  const idMenu = Array.from(diminta.keys());
+  const menu = await ctx.prisma.menuItem.findMany({ where: { id: { in: idMenu } } });
+  const petaMenu = new Map(menu.map((m) => [m.id, m]));
+  const itemLama = new Map(order.items.map((it) => [it.menuItemId, it]));
+
+  let total = order.deliveryInfo?.fee ?? 0;
+  const itemData = Array.from(diminta.entries()).map(([menuItemId, jumlah]) => {
+    const m = petaMenu.get(menuItemId);
+    if (!m) {
+      throw new KesalahanDomain("MENU_NOT_FOUND", 400, "Menu tidak ditemukan");
+    }
+    const lama = itemLama.get(menuItemId);
+    if (!lama && m.soldOut) {
+      throw new KesalahanDomain("MENU_SOLD_OUT", 400, "Menu sedang habis");
+    }
+    // Harga item lama dipertahankan sesuai aturan harga satuan disalin saat dipesan.
+    const unitPrice = lama ? lama.unitPrice : m.price;
+    total += unitPrice * jumlah.quantity;
+    return {
+      menuItemId,
+      quantity: jumlah.quantity,
+      unitPrice,
+      note: jumlah.note ?? lama?.note ?? null
+    };
+  });
+
+  return ctx.prisma.order.update({
+    where: { id: orderId },
+    data: {
+      total,
+      items: {
+        deleteMany: {},
+        create: itemData
+      }
+    },
+    include: { items: true, payments: true, deliveryInfo: true }
+  });
 }

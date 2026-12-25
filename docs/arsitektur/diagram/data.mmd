@@ -1,0 +1,57 @@
+erDiagram
+    PENGGUNA ||--o{ PESANAN : "mencatat"
+    PELANGGAN ||--o{ PESANAN : "membuat"
+    KATEGORI |o--o{ MENU : "mengelompokkan"
+    PESANAN ||--|{ ITEM_PESANAN : "berisi"
+    MENU ||--o{ ITEM_PESANAN : "dipesan sebagai"
+    PESANAN ||--o| PEMBAYARAN : "dilunasi oleh"
+
+    PENGGUNA {
+        int id PK
+        string nama
+        string email
+        string kata_sandi_hash
+        string peran "PEMILIK atau STAF"
+        boolean aktif
+    }
+    PELANGGAN {
+        int id PK
+        string nama
+        string nomor_telepon "boleh kosong"
+    }
+    KATEGORI {
+        int id PK
+        string nama
+    }
+    MENU {
+        int id PK
+        string nama
+        int harga "rupiah bulat"
+        boolean tersedia
+        int kategori_id FK "boleh kosong"
+    }
+    PESANAN {
+        int id PK
+        date tanggal "hari pesanan, zona WIB"
+        string kode "unik per tanggal"
+        datetime waktu_pesan
+        string status "DIPROSES DISAJIKAN SELESAI DIBATALKAN"
+        int total "dihitung server"
+        string nomor_meja "boleh kosong"
+        int pelanggan_id FK
+        int pengguna_id FK
+    }
+    ITEM_PESANAN {
+        int id PK
+        int pesanan_id FK
+        int menu_id FK
+        int jumlah
+        int harga_satuan "salinan harga saat dipesan"
+    }
+    PEMBAYARAN {
+        int id PK
+        int pesanan_id FK "unik"
+        datetime waktu_bayar
+        int jumlah_bayar
+        string metode "TUNAI QRIS TRANSFER"
+    }

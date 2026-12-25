@@ -1,0 +1,38 @@
+flowchart LR
+    subgraph Klien["Browser staf (laptop atau ponsel)"]
+        UI["Frontend React<br/>layar tampil sesuai GET /api/config"]
+    end
+
+    BERKAS[("config/products/*.json<br/>satu berkas per produk")]
+
+    subgraph Server["Satu layanan web: Node.js + Express"]
+        direction TB
+        KONF["Pemuat konfigurasi<br/>dan validator batasan"]
+        API["Lapisan API<br/>/api/..."]
+        subgraph Inti["Modul inti (selalu aktif)"]
+            direction LR
+            M1["Autentikasi"]
+            M2["Menu"]
+            M3["Pesanan"]
+            M4["Pembayaran tunai"]
+            M5["Rekap harian"]
+        end
+        subgraph Opsi["Modul fitur variabel (aktif jika dipilih)"]
+            direction LR
+            O1["Kategori menu"]
+            O2["Layar dapur"]
+            O3["Ekspor CSV"]
+        end
+        AKSES["Akses data (pg + SQL)"]
+    end
+
+    DB[("PostgreSQL")]
+
+    UI -->|"HTTPS, JSON"| API
+    BERKAS -->|"dibaca saat start"| KONF
+    KONF -->|"mendaftarkan modul<br/>dan memberi flag fitur"| API
+    API --> Inti
+    API --> Opsi
+    Inti --> AKSES
+    Opsi --> AKSES
+    AKSES --> DB

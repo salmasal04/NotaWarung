@@ -17,6 +17,7 @@ import { buatRouterMenu } from "./core/menu/menu.routes.js";
 import { buatRouterOrders } from "./core/orders/orders.routes.js";
 import { buatRouterPayments } from "./core/payments/payments.routes.js";
 import { buatRouterReports } from "./core/reports/reports.routes.js";
+import { buatRouterUsers } from "./core/users/users.routes.js";
 
 function setelanTrustProxy(): boolean | number | string | string[] {
   const mentah = process.env.TRUST_PROXY;
@@ -83,6 +84,7 @@ export function createApp(ctx: AppContext): Express {
   app.use(buatRouterOrders(ctx));
   app.use(buatRouterPayments(ctx));
   app.use(buatRouterReports(ctx));
+  app.use(buatRouterUsers(ctx));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "NOT_FOUND", message: "Endpoint tidak ditemukan" });

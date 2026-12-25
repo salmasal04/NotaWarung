@@ -1,24 +1,77 @@
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: notawarung
+      POSTGRES_DB: notawarung
+      # Hanya untuk pengembangan lokal; jangan dipakai di produksi.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5432:5432"
+    volumes:
+      - notawarung_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notawarung -d notawarung"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  migrasi:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      target: builder
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    working_dir: /app/server
+    env_file:
+      - ./server/.env
+    environment:
+      DATABASE_URL: postgresql://notawarung@db:5432/notawarung?schema=public
+    command: sh -c "npm run db:migrate && npm run db:seed"
+    volumes:
+      - ./config:/app/config:ro
+      - ./config:/config:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   server:
     build:
       context: .
       dockerfile: server/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
     ports:
       - "3000:3000"
+    env_file:
+      - ./server/.env
     environment:
-      - PORT=3000
-      - PRODUCT_CONFIG=mini.json
+      PORT: "3000"
+      DATABASE_URL: postgresql://notawarung@db:5432/notawarung?schema=public
     volumes:
       - ./config:/app/config:ro
       - ./config:/config:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      migrasi:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   client:
     build:
       context: .
       dockerfile: client/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
     ports:
       - "5173:80"
     depends_on:
       - server
     restart: unless-stopped
+
+volumes:
+  notawarung_pgdata:

@@ -3,6 +3,17 @@ import type { AppContext } from "../src/config/context.js";
 import { loadProductConfig } from "../src/config/loadConfig.js";
 import type { PrismaClient } from "../src/generated/prisma/client.js";
 
+export interface DataStaff {
+  id: number;
+  name: string;
+  email: string;
+  passwordHash: string;
+  roles: ("OWNER" | "CASHIER" | "KITCHEN")[];
+  active: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
 export interface DataMenu {
   id: number;
   name: string;
@@ -10,6 +21,7 @@ export interface DataMenu {
   description?: string | null;
   photoUrl?: string | null;
   soldOut?: boolean;
+  categoryId?: number | null;
 }
 
 export interface DataPembayaran {
@@ -31,6 +43,15 @@ export interface DataItemPesanan {
   note?: string | null;
 }
 
+export interface DataDeliveryInfo {
+  id: number;
+  orderId: number;
+  recipientName: string;
+  phone: string;
+  address: string;
+  fee: number;
+}
+
 export interface DataPesanan {
   id: number;
   code: string;
@@ -45,11 +66,12 @@ export interface DataPesanan {
   updatedAt: Date;
   items: DataItemPesanan[];
   payments: DataPembayaran[];
+  deliveryInfo?: DataDeliveryInfo | null;
 }
 
 // In-memory pengganti PrismaClient untuk pengujian (Prisma tetap satu-satunya pintu data di produksi).
 export class FakePrisma {
-  staff: Record<string, unknown>[] = [];
+  staff: DataStaff[] = [];
   menuItems: DataMenu[] = [];
   orders: DataPesanan[] = [];
   payments: DataPembayaran[] = [];
@@ -63,6 +85,44 @@ export class FakePrisma {
             (where.email !== undefined && s.email === where.email)
         ) ?? null
       );
+    },
+    findMany: async ({ orderBy }: { orderBy?: { id?: "asc" | "desc" } } = {}) => {
+      const hasil = [...this.staff];
+      if (orderBy?.id === "desc") hasil.sort((a, b) => b.id - a.id);
+      else hasil.sort((a, b) => a.id - b.id);
+      return hasil;
+    },
+    create: async ({
+      data
+    }: {
+      data: {
+        name: string;
+        email: string;
+        passwordHash: string;
+        roles: ("OWNER" | "CASHIER" | "KITCHEN")[];
+        active?: boolean;
+      };
+    }) => {
+      const id = this.staff.reduce((maks, s) => Math.max(maks, s.id), 0) + 1;
+      const sekarang = new Date();
+      const staff: DataStaff = {
+        id,
+        name: data.name,
+        email: data.email,
+        passwordHash: data.passwordHash,
+        roles: [...data.roles],
+        active: data.active ?? true,
+        createdAt: sekarang,
+        updatedAt: sekarang
+      };
+      this.staff.push(staff);
+      return staff;
+    },
+    update: async ({ where, data }: { where: { id: number }; data: Partial<DataStaff> }) => {
+      const staff = this.staff.find((s) => s.id === where.id);
+      if (!staff) throw new Error("Akun staf tidak ditemukan");
+      Object.assign(staff, data, { updatedAt: new Date() });
+      return staff;
     }
   };
 
@@ -71,10 +131,52 @@ export class FakePrisma {
       const ids = where?.id?.in;
       return this.menuItems.filter((m) => !ids || ids.includes(m.id));
     },
-    create: async ({ data }: { data: DataMenu }) => {
-      const item = { ...data, id: this.menuItems.length + 1 };
+    findUnique: async ({ where }: { where: { id: number } }) => {
+      return this.menuItems.find((m) => m.id === where.id) ?? null;
+    },
+    create: async ({ data }: { data: Partial<DataMenu> & { name: string; price: number } }) => {
+      const id = this.menuItems.reduce((maks, m) => Math.max(maks, m.id), 0) + 1;
+      const item: DataMenu = {
+        id,
+        name: data.name,
+        price: data.price,
+        description: data.description ?? null,
+        photoUrl: data.photoUrl ?? null,
+        soldOut: data.soldOut ?? false,
+        categoryId: data.categoryId ?? null
+      };
       this.menuItems.push(item);
       return item;
+    },
+    update: async ({
+      where,
+      data
+    }: {
+      where: { id: number };
+      data: Partial<DataMenu>;
+    }) => {
+      const item = this.menuItems.find((m) => m.id === where.id);
+      if (!item) throw new Error("Menu tidak ditemukan");
+      Object.assign(item, data);
+      return item;
+    },
+    delete: async ({ where }: { where: { id: number } }) => {
+      const index = this.menuItems.findIndex((m) => m.id === where.id);
+      if (index < 0) throw new Error("Menu tidak ditemukan");
+      const [dihapus] = this.menuItems.splice(index, 1);
+      return dihapus;
+    }
+  };
+
+  orderItemModel = {
+    count: async ({ where }: { where?: { menuItemId?: number } } = {}) => {
+      return this.orders.reduce(
+        (jumlah, o) =>
+          jumlah +
+          o.items.filter((it) => where?.menuItemId === undefined || it.menuItemId === where.menuItemId)
+            .length,
+        0
+      );
     }
   };
 
@@ -107,7 +209,7 @@ export class FakePrisma {
     count: async ({ where }: { where?: { orderDate?: string } } = {}) =>
       this.orders.filter((o) => !where?.orderDate || o.orderDate === where.orderDate).length,
     create: async ({ data }: { data: Record<string, unknown> }) => {
-      const id = this.orders.length + 1;
+      const id = this.orders.reduce((maks, o) => Math.max(maks, o.id), 0) + 1;
       const order: DataPesanan = {
         id,
         code: String(data.code),
@@ -127,14 +229,36 @@ export class FakePrisma {
       itemData.forEach((it, idx) => {
         order.items.push({ ...it, id: this.nextItemId() + idx, orderId: id });
       });
+      if (data.deliveryInfo && typeof data.deliveryInfo === "object" && "create" in data.deliveryInfo) {
+        const info = (data.deliveryInfo as { create: Omit<DataDeliveryInfo, "id" | "orderId"> }).create;
+        order.deliveryInfo = { ...info, id: 1, orderId: id };
+      }
       this.orders.push(order);
       return this.denganRelasi(order);
     },
     update: async ({ where, data }: { where: { id: number }; data: Record<string, unknown> }) => {
       const order = this.orders.find((o) => o.id === where.id);
       if (!order) throw new Error("Pesanan tidak ditemukan");
-      if (data.status !== undefined) order.status = data.status as DataPesanan["status"];
-      if (data.cancelReason !== undefined) order.cancelReason = data.cancelReason as string;
+
+      for (const [kunci, nilai] of Object.entries(data)) {
+        if (kunci === "items" || nilai === undefined) continue;
+        (order as unknown as Record<string, unknown>)[kunci] = nilai;
+      }
+
+      if (data.items && typeof data.items === "object") {
+        const items = data.items as {
+          deleteMany?: unknown;
+          create?: Omit<DataItemPesanan, "id" | "orderId">[];
+        };
+        if (items.deleteMany !== undefined) order.items = [];
+        if (items.create) {
+          for (const it of items.create) {
+            order.items.push({ ...it, id: this.nextItemId(), orderId: order.id });
+          }
+        }
+      }
+
+      order.updatedAt = new Date();
       return this.denganRelasi(order);
     }
   };
@@ -143,7 +267,7 @@ export class FakePrisma {
     create: async ({ data }: { data: Omit<DataPembayaran, "id" | "paidAt"> & { paidAt?: Date } }) => {
       const payment: DataPembayaran = {
         ...data,
-        id: this.payments.length + 1,
+        id: this.payments.reduce((maks, p) => Math.max(maks, p.id), 0) + 1,
         paidAt: data.paidAt ?? new Date()
       };
       this.payments.push(payment);
@@ -157,13 +281,16 @@ export class FakePrisma {
     return {
       staff: this.staffModel,
       menuItem: this.menuItemModel,
+      orderItem: this.orderItemModel,
       order: this.orderModel,
       payment: this.paymentModel
     } as unknown as PrismaClient;
   }
 
   private nextItemId(): number {
-    return this.orders.reduce((maks, o) => maks + o.items.length, 0) + 1;
+    return (
+      this.orders.reduce((maks, o) => Math.max(maks, ...o.items.map((it) => it.id)), 0) + 1
+    );
   }
 
   private denganRelasi(order: DataPesanan) {
@@ -173,7 +300,8 @@ export class FakePrisma {
         ...it,
         menuItem: this.menuItems.find((m) => m.id === it.menuItemId) ?? { name: "Menu" }
       })),
-      payments: order.payments
+      payments: order.payments,
+      deliveryInfo: order.deliveryInfo ?? null
     };
   }
 }
@@ -196,7 +324,11 @@ export function buatKontekst(
   };
 }
 
-export function akunDummy(peran: ("OWNER" | "CASHIER" | "KITCHEN")[], id: number, email: string) {
+export function akunDummy(
+  peran: ("OWNER" | "CASHIER" | "KITCHEN")[],
+  id: number,
+  email: string
+): DataStaff {
   return {
     id,
     name: peran[0],

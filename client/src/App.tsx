@@ -14,6 +14,9 @@ import {
   type Staff
 } from "./api";
 import LaporanPenjualan from "./components/LaporanPenjualan";
+import DaftarPesanan from "./components/DaftarPesanan";
+import KelolaMenu from "./components/KelolaMenu";
+import KelolaStaf from "./components/KelolaStaf";
 
 type MetodeBayar = ProductConfig["fitur"]["metodeBayar"][number];
 
@@ -112,7 +115,10 @@ export default function App() {
   const [penanda, setPenanda] = useState("");
   const [metodeBayar, setMetodeBayar] = useState<MetodeBayar>("TUNAI");
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [tabAktif, setTabAktif] = useState<"kasir" | "dapur" | "laporan">("kasir");
+  const [tabAktif, setTabAktif] = useState<
+    "kasir" | "pesanan" | "dapur" | "menu" | "pengguna" | "laporan"
+  >("kasir");
+  const [versiMenu, setVersiMenu] = useState(0);
   const [memproses, setMemproses] = useState(false);
   const [notifikasi, setNotifikasi] = useState<{ tipe: "sukses" | "error"; teks: string } | null>(
     null
@@ -127,12 +133,17 @@ export default function App() {
       })
       .catch(() => setConfig(null));
     ambilSesi().then(setStaff).catch(() => setStaff(null));
-    ambilMenu()
-      .then((items) => {
-        if (items.length > 0) setMenu(ubahKeMenuTampilan(items));
-      })
-      .catch(() => setMenu(MENU_CONTOH));
   }, []);
+
+  useEffect(() => {
+    if (!staff) {
+      setMenu(MENU_CONTOH);
+      return;
+    }
+    ambilMenu()
+      .then((items) => setMenu(ubahKeMenuTampilan(items)))
+      .catch(() => undefined);
+  }, [staff, versiMenu]);
 
   const kategoriList = useMemo(() => {
     const set = new Set(menu.map((m) => m.kategori));
@@ -208,13 +219,18 @@ export default function App() {
         customerName: penanda.trim() || undefined,
         items: cart.map((item) => ({ menuItemId: item.id, quantity: item.qty }))
       });
-      await catatPembayaran(order.id, METODE_API[metodeBayar], order.total);
+      if (config.fitur.waktuBayar === "DI_AWAL") {
+        await catatPembayaran(order.id, METODE_API[metodeBayar], order.total);
+      }
       setCart([]);
       setPenanda("");
       setVersiLaporan((v) => v + 1);
       setNotifikasi({
         tipe: "sukses",
-        teks: `Pesanan ${order.code} tersimpan & lunas (${formatRupiah(order.total)}).`
+        teks:
+          config.fitur.waktuBayar === "DI_AWAL"
+            ? `Pesanan ${order.code} tersimpan & lunas (${formatRupiah(order.total)}).`
+            : `Pesanan ${order.code} tersimpan (${formatRupiah(order.total)}). Catat pembayaran dari tab Pesanan.`
       });
     } catch (err) {
       setNotifikasi({
@@ -281,12 +297,36 @@ export default function App() {
           >
             Kasir
           </button>
+          {staff && (
+            <button
+              className={tabAktif === "pesanan" ? "active" : ""}
+              onClick={() => setTabAktif("pesanan")}
+            >
+              Pesanan
+            </button>
+          )}
           {config?.fitur.layarDapur && (
             <button
               className={tabAktif === "dapur" ? "active" : ""}
               onClick={() => setTabAktif("dapur")}
             >
               Layar Dapur
+            </button>
+          )}
+          {staff && (
+            <button
+              className={tabAktif === "menu" ? "active" : ""}
+              onClick={() => setTabAktif("menu")}
+            >
+              Kelola Menu
+            </button>
+          )}
+          {pemilik && (
+            <button
+              className={tabAktif === "pengguna" ? "active" : ""}
+              onClick={() => setTabAktif("pengguna")}
+            >
+              Akun Staf
             </button>
           )}
           {pemilik && (
@@ -299,9 +339,7 @@ export default function App() {
           )}
         </div>
 
-        {tabAktif === "laporan" && pemilik ? (
-          <div className="muted">Pilih rentang tanggal pada panel laporan untuk melihat rekap.</div>
-        ) : (
+        {tabAktif === "kasir" || tabAktif === "dapur" ? (
           <>
             <div className="order-meta">
               <label>
@@ -382,6 +420,10 @@ export default function App() {
               </button>
             </div>
           </>
+        ) : tabAktif === "laporan" && pemilik ? (
+          <div className="muted">Pilih rentang tanggal pada panel laporan untuk melihat rekap.</div>
+        ) : (
+          <div className="muted">Panel aktif tersedia di sebelah kanan.</div>
         )}
       </aside>
 
@@ -390,6 +432,16 @@ export default function App() {
           <LaporanPenjualan
             eksporCsvAktif={config?.fitur.eksporCsv ?? false}
             versiMuat={versiLaporan}
+          />
+        ) : tabAktif === "menu" && staff ? (
+          <KelolaMenu pemilik={pemilik} onBerubah={() => setVersiMenu((v) => v + 1)} />
+        ) : tabAktif === "pengguna" && pemilik ? (
+          <KelolaStaf />
+        ) : tabAktif === "pesanan" && staff ? (
+          <DaftarPesanan
+            peran={staff.peran}
+            metodeBayar={config?.fitur.metodeBayar ?? ["TUNAI"]}
+            onBerubah={() => setVersiLaporan((v) => v + 1)}
           />
         ) : tabAktif === "dapur" && config?.fitur.layarDapur ? (
           <section className="kitchen-panel">

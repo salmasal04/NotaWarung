@@ -41,3 +41,17 @@ Pemetaan sementara untuk aturan yang dibutuhkan rekap & pesanan:
 | FR-REP-3 | Must (EksporCSV) | `GET /api/reports/orders.csv`, aktif hanya di `lengkap.json` |
 | FR-USR-2 | Must (Inti) | `requireAuth` + `requireRole("OWNER")` pada endpoint rekap |
 | FR-CFG-2 | Must (Inti) | `404` untuk endpoint CSV saat `eksporCsv` nonaktif |
+
+## 5. Implementasi FR-USR-01, FR-MENU-01/02, dan FR-ORD-04
+
+| ID kebutuhan | Prioritas | Implementasi | Uji otomatis |
+|---|---|---|---|
+| FR-USR-01 | Must (Inti) | `GET/POST /api/users`, `PATCH /api/users/{id}` di `server/src/core/users/` | `server/tests/users.api.test.ts` |
+| FR-MENU-01 | Must (Inti) | `GET/POST /api/menu`, `PATCH/DELETE /api/menu/{id}` di `server/src/core/menu/`; menu yang pernah dipesan ditolak dihapus (`409 MENU_HAS_ORDERS`) | `server/tests/menu-orders.api.test.ts` |
+| FR-MENU-02 | Must (Inti) | `PATCH /api/menu/{id}` dengan `{ soldOut }`; staf hanya boleh mengubah `soldOut`; order menolak menu habis (`400 MENU_SOLD_OUT`) | `server/tests/menu-orders.api.test.ts` |
+| FR-ORD-04 | Should (Inti) | `PATCH /api/orders/{id}` dengan `{ items }`; hanya saat status `NEW` dan belum ada pembayaran; total dihitung ulang dan harga satuan item lama dipertahankan | `server/tests/menu-orders.api.test.ts` |
+
+Catatan kontrak:
+- Endpoint menu mengikuti SRS `/api/menu`; path lama `/api/menu-items` tetap tersedia sebagai alias agar kompatibel.
+- Respons daftar menu tetap `{ items: [...] }`, akun staf `{ users: [...] }` / `{ user: ... }`, dan pesanan `{ order: ... }`.
+- Frontend menambahkan tab **Pesanan**, **Kelola Menu**, dan **Akun Staf** sesuai peran. Pada produk Bayar di Akhir, pesanan dari kasir tidak langsung dibayar agar dapat diubah/dibayar dari tab Pesanan.

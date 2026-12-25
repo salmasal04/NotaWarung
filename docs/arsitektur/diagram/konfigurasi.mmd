@@ -1,0 +1,11 @@
+flowchart TD
+    A["Server dijalankan<br/>PRODUCT_CONFIG=config/products/xxx.json"] --> B["Baca dan urai berkas JSON"]
+    B --> C{"Bentuk berkas<br/>sesuai skema?"}
+    C -->|"tidak"| X1["Berhenti dengan pesan galat"]
+    C -->|"ya"| D{"Semua batasan<br/>fitur terpenuhi?"}
+    D -->|"tidak"| X2["Berhenti dan sebut<br/>batasan yang dilanggar"]
+    D -->|"ya"| E["Jalankan migrasi basis data"]
+    E --> F["Daftarkan modul inti"]
+    F --> G["Daftarkan modul opsional<br/>yang dipilih saja"]
+    G --> H["Siapkan GET /api/config<br/>untuk frontend"]
+    H --> I["Server siap<br/>fitur lain menjawab 404"]
