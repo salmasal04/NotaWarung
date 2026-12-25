@@ -1,0 +1,16 @@
+# Rahasia & berkas lingkungan (AGENTS.md aturan 4)
+.env
+.env.*
+!.env.example
+
+# Hasil build & klien Prisma yang di-generate (CI menjalankan prisma generate)
+server/dist/
+server/src/generated/
+client/dist/
+
+# Log & berkas sistem
+*.log
+.DS_Store
+
+server/node_modules/
+node_modules/

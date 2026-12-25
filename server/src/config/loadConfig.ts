@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { BATASAN_ANTARFITUR } from "./batasanFitur.js";
 
 const ProductConfigSchema = z.object({
   produk: z.string().min(1),
@@ -34,6 +35,14 @@ export function loadProductConfig(): ProductConfig {
     throw new Error(
       `Konfigurasi produk tidak valid (${resolvedPath}): ${result.error.message}`
     );
+  }
+
+  for (const aturan of BATASAN_ANTARFITUR) {
+    if (!aturan.berlaku(result.data.fitur)) {
+      throw new Error(
+        `Konfigurasi produk tidak valid (${resolvedPath}): melanggar batasan ${aturan.id} — ${aturan.deskripsi}`
+      );
+    }
   }
 
   return result.data;

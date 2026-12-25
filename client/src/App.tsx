@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
+import {
+  ambilConfig,
+  ambilMenu,
+  ambilSesi,
+  formatRupiah,
+  login,
+  logout,
+  type MenuItemApi,
+  type ProductConfig,
+  type Staff
+} from "./api";
+import LaporanPenjualan from "./components/LaporanPenjualan";
 
-type MetodeBayar = "TUNAI" | "QRIS" | "TRANSFER";
-type PenandaPesanan = "NOMOR_MEJA" | "NOMOR_TELEPON";
-
-interface ProductConfig {
-  produk: string;
-  fitur: {
-    kategoriMenu: boolean;
-    penandaPesanan: PenandaPesanan[];
-    layarDapur: boolean;
-    metodeBayar: MetodeBayar[];
-    waktuBayar: "DI_AWAL" | "DI_AKHIR";
-    eksporCsv: boolean;
-  };
-}
+type MetodeBayar = ProductConfig["fitur"]["metodeBayar"][number];
 
 interface MenuItem {
   id: number;
@@ -76,40 +75,53 @@ const MENU_CONTOH: MenuItem[] = [
   }
 ];
 
-const formatRupiah = (n: number) =>
-  new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0
-  }).format(n);
+const ubahKeMenuTampilan = (items: MenuItemApi[]): MenuItem[] =>
+  items.map((m) => ({
+    id: m.id,
+    nama: m.name,
+    kategori: /kopi|teh|es |air|soda/i.test(m.name) ? "Minuman" : "Makanan",
+    harga: m.price,
+    gambar: m.photoUrl ?? "",
+    stokHabis: m.soldOut
+  }));
 
 export default function App() {
   const [config, setConfig] = useState<ProductConfig | null>(null);
+  const [staff, setStaff] = useState<Staff | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [menu, setMenu] = useState<MenuItem[]>(MENU_CONTOH);
   const [namaWarung, setNamaWarung] = useState("Warung Kita (Bisa Diubah)");
   const [search, setSearch] = useState("");
   const [kategoriAktif, setKategoriAktif] = useState("Semua");
   const [penanda, setPenanda] = useState("");
   const [metodeBayar, setMetodeBayar] = useState<MetodeBayar>("TUNAI");
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [tabAktif, setTabAktif] = useState<"kasir" | "dapur">("kasir");
+  const [tabAktif, setTabAktif] = useState<"kasir" | "dapur" | "laporan">("kasir");
 
   useEffect(() => {
-    fetch("/api/config")
-      .then((r) => r.json())
-      .then((data: ProductConfig) => {
+    ambilConfig()
+      .then((data) => {
         setConfig(data);
         setMetodeBayar(data.fitur.metodeBayar[0] ?? "TUNAI");
       })
       .catch(() => setConfig(null));
+    ambilSesi().then(setStaff).catch(() => setStaff(null));
+    ambilMenu()
+      .then((items) => {
+        if (items.length > 0) setMenu(ubahKeMenuTampilan(items));
+      })
+      .catch(() => setMenu(MENU_CONTOH));
   }, []);
 
   const kategoriList = useMemo(() => {
-    const set = new Set(MENU_CONTOH.map((m) => m.kategori));
+    const set = new Set(menu.map((m) => m.kategori));
     return ["Semua", ...Array.from(set)];
-  }, []);
+  }, [menu]);
 
   const menuTersaring = useMemo(() => {
-    return MENU_CONTOH.filter((item) => {
+    return menu.filter((item) => {
       const cocokNama = item.nama.toLowerCase().includes(search.toLowerCase());
       const cocokKat =
         !config?.fitur.kategoriMenu ||
@@ -117,7 +129,7 @@ export default function App() {
         item.kategori === kategoriAktif;
       return cocokNama && cocokKat;
     });
-  }, [search, kategoriAktif, config]);
+  }, [menu, search, kategoriAktif, config]);
 
   const tambahItem = (item: MenuItem) => {
     if (item.stokHabis) return;
@@ -140,18 +152,23 @@ export default function App() {
 
   const total = cart.reduce((sum, item) => sum + item.harga * item.qty, 0);
 
-  const eksporCsv = () => {
-    const rows = [
-      "Nama Menu,Qty,Harga,Subtotal",
-      ...cart.map((c) => `"${c.nama}",${c.qty},${c.harga},${c.qty * c.harga}`)
-    ];
-    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "nota-warung.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    try {
+      const hasil = await login(email, password);
+      setStaff(hasil);
+      setPassword("");
+      if (hasil.peran.includes("OWNER")) setTabAktif("laporan");
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : "Login gagal");
+    }
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    setStaff(null);
+    setTabAktif("kasir");
   };
 
   const handleImgError = (item: MenuItem) => (e: React.SyntheticEvent<HTMLImageElement>) => {
@@ -161,6 +178,8 @@ export default function App() {
     const warna = item.kategori === "Minuman" ? "#dbeafe" : "#fef3c7";
     img.src = buatPlaceholderSvg(item.nama, warna);
   };
+
+  const pemilik = staff?.peran.includes("OWNER") ?? false;
 
   return (
     <div className="layout">
@@ -174,6 +193,39 @@ export default function App() {
           />
           <small>Varian aktif: {config?.produk ?? "Memuat..."}</small>
         </div>
+
+        {staff ? (
+          <div className="sesi">
+            <span>
+              {staff.nama} <small className="muted">({staff.peran.join(", ")})</small>
+            </span>
+            <button className="secondary" onClick={() => void handleLogout()}>
+              Keluar
+            </button>
+          </div>
+        ) : (
+          <form className="login-form" onSubmit={(e) => void handleLogin(e)}>
+            <strong>Masuk</strong>
+            <input
+              type="email"
+              placeholder="email@notawarung.test"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <input
+              type="password"
+              placeholder="Kata sandi"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            {loginError && <p className="error">{loginError}</p>}
+            <button className="cta" type="submit">
+              Masuk
+            </button>
+          </form>
+        )}
 
         <div className="nav-tabs">
           <button
@@ -190,90 +242,100 @@ export default function App() {
               Layar Dapur
             </button>
           )}
-        </div>
-
-        <div className="order-meta">
-          <label>
-            {config?.fitur.penandaPesanan.includes("NOMOR_MEJA")
-              ? "No. Meja / Penanda"
-              : "No. Telepon / Penanda"}
-          </label>
-          <input
-            placeholder="Contoh: Meja 04 atau 0812..."
-            value={penanda}
-            onChange={(e) => setPenanda(e.target.value)}
-          />
-        </div>
-
-        <div className="cart-list">
-          {cart.length === 0 ? (
-            <p className="empty">Belum ada pesanan. Klik menu di kanan.</p>
-          ) : (
-            cart.map((item) => (
-              <div className="cart-row" key={item.id}>
-                <div className="cart-left">
-                  <img
-                    src={item.gambar}
-                    alt={item.nama}
-                    className="cart-img"
-                    onError={handleImgError(item)}
-                  />
-                  <div>
-                    <strong>{item.nama}</strong>
-                    <div className="muted">
-                      {item.qty} x {formatRupiah(item.harga)}
-                    </div>
-                  </div>
-                </div>
-                <div className="qty-actions">
-                  <button onClick={() => ubahQty(item.id, -1)}>-</button>
-                  <button onClick={() => ubahQty(item.id, 1)}>+</button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="summary">
-          <div className="total-row">
-            <span>TOTAL</span>
-            <strong>{formatRupiah(total)}</strong>
-          </div>
-
-          <div className="payment-row">
-            {(config?.fitur.metodeBayar ?? ["TUNAI"]).map((m) => (
-              <button
-                key={m}
-                className={metodeBayar === m ? "chip active" : "chip"}
-                onClick={() => setMetodeBayar(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-
-          <small className="muted">
-            Waktu bayar: {config?.fitur.waktuBayar ?? "DI_AKHIR"}
-          </small>
-
-          <button
-            className="cta"
-            disabled={cart.length === 0}
-            onClick={() => alert(`Nota disimpan (${metodeBayar})`)}
-          >
-            PROSES PESANAN
-          </button>
-
-          {config?.fitur.eksporCsv && (
-            <button className="secondary" onClick={eksporCsv}>
-              Ekspor CSV
+          {pemilik && (
+            <button
+              className={tabAktif === "laporan" ? "active" : ""}
+              onClick={() => setTabAktif("laporan")}
+            >
+              Laporan
             </button>
           )}
         </div>
+
+        {tabAktif === "laporan" && pemilik ? (
+          <div className="muted">Pilih rentang tanggal pada panel laporan untuk melihat rekap.</div>
+        ) : (
+          <>
+            <div className="order-meta">
+              <label>
+                {config?.fitur.penandaPesanan.includes("NOMOR_MEJA")
+                  ? "No. Meja / Penanda"
+                  : "No. Telepon / Penanda"}
+              </label>
+              <input
+                placeholder="Contoh: Meja 04 atau 0812..."
+                value={penanda}
+                onChange={(e) => setPenanda(e.target.value)}
+              />
+            </div>
+
+            <div className="cart-list">
+              {cart.length === 0 ? (
+                <p className="empty">Belum ada pesanan. Klik menu di kanan.</p>
+              ) : (
+                cart.map((item) => (
+                  <div className="cart-row" key={item.id}>
+                    <div className="cart-left">
+                      <img
+                        src={item.gambar}
+                        alt={item.nama}
+                        className="cart-img"
+                        onError={handleImgError(item)}
+                      />
+                      <div>
+                        <strong>{item.nama}</strong>
+                        <div className="muted">
+                          {item.qty} x {formatRupiah(item.harga)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="qty-actions">
+                      <button onClick={() => ubahQty(item.id, -1)}>-</button>
+                      <button onClick={() => ubahQty(item.id, 1)}>+</button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="summary">
+              <div className="total-row">
+                <span>TOTAL</span>
+                <strong>{formatRupiah(total)}</strong>
+              </div>
+
+              <div className="payment-row">
+                {(config?.fitur.metodeBayar ?? ["TUNAI"]).map((m) => (
+                  <button
+                    key={m}
+                    className={metodeBayar === m ? "chip active" : "chip"}
+                    onClick={() => setMetodeBayar(m)}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+
+              <small className="muted">
+                Waktu bayar: {config?.fitur.waktuBayar ?? "DI_AKHIR"}
+              </small>
+
+              <button
+                className="cta"
+                disabled={cart.length === 0}
+                onClick={() => alert(`Nota disimpan (${metodeBayar})`)}
+              >
+                PROSES PESANAN
+              </button>
+            </div>
+          </>
+        )}
       </aside>
 
       <main className="catalog">
-        {tabAktif === "dapur" && config?.fitur.layarDapur ? (
+        {tabAktif === "laporan" && pemilik ? (
+          <LaporanPenjualan eksporCsvAktif={config?.fitur.eksporCsv ?? false} />
+        ) : tabAktif === "dapur" && config?.fitur.layarDapur ? (
           <section className="kitchen-panel">
             <h2>Antrean Dapur</h2>
             <p className="muted">
