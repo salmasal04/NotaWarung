@@ -85,7 +85,7 @@ describe("FR-MENU / FR-ORD-04: menu dan ubah item pesanan", () => {
     const pesanan = await request(app)
       .post("/api/orders")
       .set("Cookie", cookieKasir)
-      .send({ channel: "DINE_IN", items: [{ menuItemId: 1, quantity: 1 }] });
+      .send({ channel: "DINE_IN", nomorMeja: "1", items: [{ menuItemId: 1, quantity: 1 }] });
     expect(pesanan.status).toBe(201);
 
     const hapus = await request(app).delete("/api/menu/1").set("Cookie", cookiePemilik);
@@ -115,7 +115,7 @@ describe("FR-MENU / FR-ORD-04: menu dan ubah item pesanan", () => {
     const ditolak = await request(app)
       .post("/api/orders")
       .set("Cookie", cookieKasir)
-      .send({ channel: "DINE_IN", items: [{ menuItemId: 2, quantity: 1 }] });
+      .send({ channel: "DINE_IN", nomorMeja: "1", items: [{ menuItemId: 2, quantity: 1 }] });
     expect(ditolak.status).toBe(400);
     expect(ditolak.body.error).toBe("MENU_SOLD_OUT");
     expect(ditolak.body.message).toBe("Menu sedang habis");
@@ -135,7 +135,7 @@ describe("FR-MENU / FR-ORD-04: menu dan ubah item pesanan", () => {
     const berhasil = await request(app)
       .post("/api/orders")
       .set("Cookie", cookieKasir)
-      .send({ channel: "DINE_IN", items: [{ menuItemId: 2, quantity: 1 }] });
+      .send({ channel: "DINE_IN", nomorMeja: "1", items: [{ menuItemId: 2, quantity: 1 }] });
     expect(berhasil.status).toBe(201);
     expect(berhasil.body.order.total).toBe(5000);
   });
@@ -148,7 +148,7 @@ describe("FR-MENU / FR-ORD-04: menu dan ubah item pesanan", () => {
     const dibuat = await request(app)
       .post("/api/orders")
       .set("Cookie", cookieKasir)
-      .send({ channel: "DINE_IN", items: [{ menuItemId: 1, quantity: 2 }] });
+      .send({ channel: "DINE_IN", nomorMeja: "1", items: [{ menuItemId: 1, quantity: 2 }] });
     expect(dibuat.status).toBe(201);
     expect(dibuat.body.order.total).toBe(30000);
     const id = dibuat.body.order.id as number;
@@ -190,6 +190,53 @@ describe("FR-MENU / FR-ORD-04: menu dan ubah item pesanan", () => {
     expect(diganti.body.order.total).toBe(5000);
   });
 
+  it("FR-MENU-01: URL foto menerima path lokal/http(s) dan menolak skema berbahaya", async () => {
+    const app = createApp(buatKontekst(fake));
+    const cookiePemilik = await masuk("pemilik@notawarung.test");
+
+    const lokal = await request(app)
+      .post("/api/menu")
+      .set("Cookie", cookiePemilik)
+      .send({ name: "Menu Foto Lokal", price: 10000, photoUrl: " /images/contoh.jpg " });
+    expect(lokal.status).toBe(201);
+    expect(lokal.body.item.photoUrl).toBe("/images/contoh.jpg");
+
+    const eksternal = await request(app)
+      .post("/api/menu")
+      .set("Cookie", cookiePemilik)
+      .send({
+        name: "Menu Foto Eksternal",
+        price: 12000,
+        photoUrl: "https://cdn.contoh.test/foto.webp?v=1"
+      });
+    expect(eksternal.status).toBe(201);
+    expect(eksternal.body.item.photoUrl).toBe("https://cdn.contoh.test/foto.webp?v=1");
+
+    const kosong = await request(app)
+      .post("/api/menu")
+      .set("Cookie", cookiePemilik)
+      .send({ name: "Menu Tanpa Foto", price: 9000, photoUrl: "   " });
+    expect(kosong.status).toBe(201);
+    expect(kosong.body.item.photoUrl).toBeNull();
+
+    const berbahaya = await request(app)
+      .post("/api/menu")
+      .set("Cookie", cookiePemilik)
+      .send({ name: "Menu Foto Salah", price: 9000, photoUrl: "javascript:alert(1)" });
+    expect(berbahaya.status).toBe(400);
+
+    const berbagi = await request(app)
+      .post("/api/menu")
+      .set("Cookie", cookiePemilik)
+      .send({
+        name: "Menu Foto Berbagi",
+        price: 9000,
+        photoUrl: "https://share.google/nVXeP5HEmV8Mvq84J"
+      });
+    expect(berbagi.status).toBe(400);
+    expect(berbagi.body.message).toMatch(/halaman berbagi/i);
+  });
+
   it("FR-ORD-04: menolak ubah item jika sudah dibayar, bukan NEW, kosong, atau peran salah", async () => {
     const app = createApp(buatKontekst(fake));
     const cookieKasir = await masuk("kasir@notawarung.test");
@@ -198,7 +245,7 @@ describe("FR-MENU / FR-ORD-04: menu dan ubah item pesanan", () => {
     const dibuat = await request(app)
       .post("/api/orders")
       .set("Cookie", cookieKasir)
-      .send({ channel: "DINE_IN", items: [{ menuItemId: 1, quantity: 1 }] });
+      .send({ channel: "DINE_IN", nomorMeja: "1", items: [{ menuItemId: 1, quantity: 1 }] });
     const id = dibuat.body.order.id as number;
 
     expect(
@@ -241,7 +288,7 @@ describe("FR-MENU / FR-ORD-04: menu dan ubah item pesanan", () => {
     const kedua = await request(app)
       .post("/api/orders")
       .set("Cookie", cookieKasir)
-      .send({ channel: "DINE_IN", items: [{ menuItemId: 1, quantity: 1 }] });
+      .send({ channel: "DINE_IN", nomorMeja: "1", items: [{ menuItemId: 1, quantity: 1 }] });
     const idKedua = kedua.body.order.id as number;
     const maju = await request(app)
       .post(`/api/orders/${idKedua}/status`)

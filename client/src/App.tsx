@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   METODE_API,
   ambilConfig,
+  ambilKategori,
   ambilMenu,
   ambilSesi,
   buatOrder,
@@ -9,7 +10,10 @@ import {
   formatRupiah,
   login,
   logout,
+  type KategoriApi,
   type MenuItemApi,
+  type OrderApi,
+  type PembayaranApi,
   type ProductConfig,
   type Staff
 } from "./api";
@@ -17,6 +21,8 @@ import LaporanPenjualan from "./components/LaporanPenjualan";
 import DaftarPesanan from "./components/DaftarPesanan";
 import KelolaMenu from "./components/KelolaMenu";
 import KelolaStaf from "./components/KelolaStaf";
+import LayarDapur from "./components/LayarDapur";
+import StrukPembayaran from "./components/StrukPembayaran";
 
 type MetodeBayar = ProductConfig["fitur"]["metodeBayar"][number];
 
@@ -81,22 +87,19 @@ const MENU_CONTOH: MenuItem[] = [
   }
 ];
 
-const kanalDariPenanda = (
-  penandaPesanan: ProductConfig["fitur"]["penandaPesanan"],
-  penanda: string
-): "DINE_IN" | "TAKEAWAY" => {
-  const teks = penanda.trim();
-  if (/^\+?\d[\d\s-]{5,}$/.test(teks) && penandaPesanan.includes("NOMOR_TELEPON")) {
-    return "TAKEAWAY";
-  }
-  return penandaPesanan.includes("NOMOR_MEJA") ? "DINE_IN" : "TAKEAWAY";
-};
-
-const ubahKeMenuTampilan = (items: MenuItemApi[]): MenuItem[] =>
+const ubahKeMenuTampilan = (
+  items: MenuItemApi[],
+  kategori: KategoriApi[],
+  pakaiKategori: boolean
+): MenuItem[] =>
   items.map((m) => ({
     id: m.id,
     nama: m.name,
-    kategori: /kopi|teh|es |air|soda/i.test(m.name) ? "Minuman" : "Makanan",
+    kategori: pakaiKategori
+      ? kategori.find((k) => k.id === m.categoryId)?.name ?? "Tanpa Kategori"
+      : /kopi|teh|es |air|soda/i.test(m.name)
+        ? "Minuman"
+        : "Makanan",
     harga: m.price,
     gambar: m.photoUrl ?? "",
     stokHabis: m.soldOut
@@ -109,10 +112,15 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuItem[]>(MENU_CONTOH);
+  const [daftarKategori, setDaftarKategori] = useState<KategoriApi[]>([]);
   const [namaWarung, setNamaWarung] = useState("Warung Kita (Bisa Diubah)");
   const [search, setSearch] = useState("");
   const [kategoriAktif, setKategoriAktif] = useState("Semua");
-  const [penanda, setPenanda] = useState("");
+  const [namaPelanggan, setNamaPelanggan] = useState("");
+  const [nomorMeja, setNomorMeja] = useState("");
+  const [nomorTelepon, setNomorTelepon] = useState("");
+  const [uangTunai, setUangTunai] = useState("");
+  const [struk, setStruk] = useState<{ order: OrderApi; payment: PembayaranApi } | null>(null);
   const [metodeBayar, setMetodeBayar] = useState<MetodeBayar>("TUNAI");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [tabAktif, setTabAktif] = useState<
@@ -138,17 +146,31 @@ export default function App() {
   useEffect(() => {
     if (!staff) {
       setMenu(MENU_CONTOH);
+      setDaftarKategori([]);
       return;
     }
-    ambilMenu()
-      .then((items) => setMenu(ubahKeMenuTampilan(items)))
+    const pakaiKategori = config?.fitur.kategoriMenu ?? false;
+    Promise.all([ambilMenu(), pakaiKategori ? ambilKategori() : Promise.resolve([])])
+      .then(([items, kategori]) => {
+        setDaftarKategori(kategori);
+        setMenu(ubahKeMenuTampilan(items, kategori, pakaiKategori));
+      })
       .catch(() => undefined);
-  }, [staff, versiMenu]);
+  }, [staff, versiMenu, config?.fitur.kategoriMenu]);
 
   const kategoriList = useMemo(() => {
+    if (config?.fitur.kategoriMenu && daftarKategori.length > 0) {
+      const nama = daftarKategori.map((k) => k.name);
+      if (menu.some((m) => m.kategori === "Tanpa Kategori")) nama.push("Tanpa Kategori");
+      return ["Semua", ...nama];
+    }
     const set = new Set(menu.map((m) => m.kategori));
     return ["Semua", ...Array.from(set)];
-  }, [menu]);
+  }, [menu, daftarKategori, config]);
+
+  useEffect(() => {
+    if (!kategoriList.includes(kategoriAktif)) setKategoriAktif("Semua");
+  }, [kategoriList, kategoriAktif]);
 
   const menuTersaring = useMemo(() => {
     return menu.filter((item) => {
@@ -160,6 +182,28 @@ export default function App() {
       return cocokNama && cocokKat;
     });
   }, [menu, search, kategoriAktif, config]);
+
+  const grupMenu = useMemo(() => {
+    const urutan = kategoriList.filter((k) => k !== "Semua");
+    const peta = new Map<string, MenuItem[]>();
+    for (const item of menuTersaring) {
+      const daftar = peta.get(item.kategori) ?? [];
+      daftar.push(item);
+      peta.set(item.kategori, daftar);
+    }
+    const hasil: { kategori: string; items: MenuItem[] }[] = [];
+    for (const nama of urutan) {
+      const daftar = peta.get(nama);
+      if (daftar?.length) {
+        hasil.push({ kategori: nama, items: daftar });
+        peta.delete(nama);
+      }
+    }
+    for (const [nama, daftar] of peta) {
+      hasil.push({ kategori: nama, items: daftar });
+    }
+    return hasil;
+  }, [menuTersaring, kategoriList]);
 
   const tambahItem = (item: MenuItem) => {
     if (item.stokHabis) return;
@@ -211,26 +255,59 @@ export default function App() {
 
   const handleProsesPesanan = async () => {
     if (cart.length === 0 || !config || memproses) return;
+    const bayarDiAwal = config.fitur.waktuBayar === "DI_AWAL";
+    const tunaiDiAwal = bayarDiAwal && metodeBayar === "TUNAI";
+    const nominalTunai = Number(uangTunai);
+    if (tunaiDiAwal && (!Number.isInteger(nominalTunai) || nominalTunai < total)) {
+      setNotifikasi({
+        tipe: "error",
+        teks: "Uang diterima harus bilangan bulat dan tidak kurang dari total pesanan"
+      });
+      return;
+    }
+    const pakaiMeja = config.fitur.penandaPesanan.includes("NOMOR_MEJA");
+    const pakaiTelepon = config.fitur.penandaPesanan.includes("NOMOR_TELEPON");
+    const meja = pakaiMeja ? nomorMeja.trim() : "";
+    const telepon = pakaiTelepon ? nomorTelepon.trim() : "";
+    if (!meja && !telepon) {
+      setNotifikasi({
+        tipe: "error",
+        teks: "Isi nomor meja atau nomor telepon sesuai penanda yang aktif"
+      });
+      return;
+    }
     setMemproses(true);
     setNotifikasi(null);
     try {
       const order = await buatOrder({
-        channel: kanalDariPenanda(config.fitur.penandaPesanan, penanda),
-        customerName: penanda.trim() || undefined,
+        channel: meja ? "DINE_IN" : "TAKEAWAY",
+        customerName: namaPelanggan.trim() || undefined,
+        ...(meja ? { nomorMeja: meja } : {}),
+        ...(telepon ? { nomorTelepon: telepon } : {}),
         items: cart.map((item) => ({ menuItemId: item.id, quantity: item.qty }))
       });
-      if (config.fitur.waktuBayar === "DI_AWAL") {
-        await catatPembayaran(order.id, METODE_API[metodeBayar], order.total);
+      let infoKembalian = "";
+      if (bayarDiAwal) {
+        const hasil = await catatPembayaran(
+          order.id,
+          METODE_API[metodeBayar],
+          order.total,
+          tunaiDiAwal ? nominalTunai : undefined
+        );
+        setStruk({ order, payment: hasil.payment });
+        if (tunaiDiAwal) infoKembalian = ` Kembalian ${formatRupiah(hasil.change)}.`;
       }
       setCart([]);
-      setPenanda("");
+      setNamaPelanggan("");
+      setNomorMeja("");
+      setNomorTelepon("");
+      setUangTunai("");
       setVersiLaporan((v) => v + 1);
       setNotifikasi({
         tipe: "sukses",
-        teks:
-          config.fitur.waktuBayar === "DI_AWAL"
-            ? `Pesanan ${order.code} tersimpan & lunas (${formatRupiah(order.total)}).`
-            : `Pesanan ${order.code} tersimpan (${formatRupiah(order.total)}). Catat pembayaran dari tab Pesanan.`
+        teks: bayarDiAwal
+          ? `Pesanan ${order.code} tersimpan & lunas (${formatRupiah(order.total)}).${infoKembalian}`
+          : `Pesanan ${order.code} tersimpan (${formatRupiah(order.total)}). Catat pembayaran dari tab Pesanan.`
       });
     } catch (err) {
       setNotifikasi({
@@ -243,6 +320,25 @@ export default function App() {
   };
 
   const pemilik = staff?.peran.includes("OWNER") ?? false;
+
+  const renderKartu = (item: MenuItem) => (
+    <button
+      key={item.id}
+      className={item.stokHabis ? "card disabled" : "card"}
+      onClick={() => tambahItem(item)}
+      disabled={item.stokHabis}
+    >
+      <img
+        src={item.gambar}
+        alt={item.nama}
+        className="card-img"
+        onError={handleImgError(item)}
+      />
+      <div className="badge">{item.stokHabis ? "Habis" : item.kategori}</div>
+      <div className="card-title">{item.nama}</div>
+      <div className="price">{formatRupiah(item.harga)}</div>
+    </button>
+  );
 
   return (
     <div className="layout">
@@ -305,7 +401,7 @@ export default function App() {
               Pesanan
             </button>
           )}
-          {config?.fitur.layarDapur && (
+          {config?.fitur.layarDapur && staff && (
             <button
               className={tabAktif === "dapur" ? "active" : ""}
               onClick={() => setTabAktif("dapur")}
@@ -339,19 +435,42 @@ export default function App() {
           )}
         </div>
 
-        {tabAktif === "kasir" || tabAktif === "dapur" ? (
+        {tabAktif === "kasir" ? (
           <>
             <div className="order-meta">
-              <label>
-                {config?.fitur.penandaPesanan.includes("NOMOR_MEJA")
-                  ? "No. Meja / Penanda"
-                  : "No. Telepon / Penanda"}
-              </label>
+              <label>Nama Pelanggan</label>
               <input
-                placeholder="Contoh: Meja 04 atau 0812..."
-                value={penanda}
-                onChange={(e) => setPenanda(e.target.value)}
+                placeholder="Contoh: Budi"
+                value={namaPelanggan}
+                onChange={(e) => setNamaPelanggan(e.target.value)}
               />
+              {config?.fitur.penandaPesanan.includes("NOMOR_MEJA") && (
+                <>
+                  <label>Nomor Meja</label>
+                  <input
+                    placeholder="Contoh: 4 atau Teras 2"
+                    value={nomorMeja}
+                    onChange={(e) => setNomorMeja(e.target.value)}
+                  />
+                </>
+              )}
+              {config?.fitur.penandaPesanan.includes("NOMOR_TELEPON") && (
+                <>
+                  <label>Nomor Telepon</label>
+                  <input
+                    placeholder="Contoh: 08123456789"
+                    value={nomorTelepon}
+                    onChange={(e) => setNomorTelepon(e.target.value)}
+                  />
+                </>
+              )}
+              <small className="muted">
+                {config?.fitur.penandaPesanan.length === 2
+                  ? "Isi minimal salah satu: nomor meja atau nomor telepon."
+                  : config?.fitur.penandaPesanan.includes("NOMOR_MEJA")
+                    ? "Nomor meja wajib diisi."
+                    : "Nomor telepon wajib diisi."}
+              </small>
             </div>
 
             <div className="cart-list">
@@ -405,6 +524,26 @@ export default function App() {
                 Waktu bayar: {config?.fitur.waktuBayar ?? "DI_AKHIR"}
               </small>
 
+              {config?.fitur.waktuBayar === "DI_AWAL" && metodeBayar === "TUNAI" && (
+                <label className="input-tunai">
+                  Uang diterima (Rp)
+                  <input
+                    type="number"
+                    min={total}
+                    step={1}
+                    inputMode="numeric"
+                    placeholder={total > 0 ? `Min. ${total}` : "Uang diterima"}
+                    value={uangTunai}
+                    onChange={(e) => setUangTunai(e.target.value)}
+                  />
+                  {Number.isInteger(Number(uangTunai)) && Number(uangTunai) >= total && total > 0 && (
+                    <small className="muted">
+                      Kembalian: <strong>{formatRupiah(Number(uangTunai) - total)}</strong>
+                    </small>
+                  )}
+                </label>
+              )}
+
               {notifikasi && (
                 <p className={notifikasi.tipe === "error" ? "error" : "muted"}>
                   {notifikasi.teks}
@@ -434,7 +573,11 @@ export default function App() {
             versiMuat={versiLaporan}
           />
         ) : tabAktif === "menu" && staff ? (
-          <KelolaMenu pemilik={pemilik} onBerubah={() => setVersiMenu((v) => v + 1)} />
+          <KelolaMenu
+            pemilik={pemilik}
+            kategoriMenu={config?.fitur.kategoriMenu ?? false}
+            onBerubah={() => setVersiMenu((v) => v + 1)}
+          />
         ) : tabAktif === "pengguna" && pemilik ? (
           <KelolaStaf />
         ) : tabAktif === "pesanan" && staff ? (
@@ -443,20 +586,8 @@ export default function App() {
             metodeBayar={config?.fitur.metodeBayar ?? ["TUNAI"]}
             onBerubah={() => setVersiLaporan((v) => v + 1)}
           />
-        ) : tabAktif === "dapur" && config?.fitur.layarDapur ? (
-          <section className="kitchen-panel">
-            <h2>Antrean Dapur</h2>
-            <p className="muted">
-              Pesanan aktif ({penanda || "Tanpa penanda"}): {cart.length} jenis item.
-            </p>
-            <ul>
-              {cart.map((c) => (
-                <li key={c.id}>
-                  {c.qty}x {c.nama}
-                </li>
-              ))}
-            </ul>
-          </section>
+        ) : tabAktif === "dapur" && config?.fitur.layarDapur && staff ? (
+          <LayarDapur />
         ) : (
           <>
             <header className="catalog-header">
@@ -480,31 +611,32 @@ export default function App() {
               )}
             </header>
 
-            <section className="grid">
-              {menuTersaring.map((item) => (
-                <button
-                  key={item.id}
-                  className={item.stokHabis ? "card disabled" : "card"}
-                  onClick={() => tambahItem(item)}
-                  disabled={item.stokHabis}
-                >
-                  <img
-                    src={item.gambar}
-                    alt={item.nama}
-                    className="card-img"
-                    onError={handleImgError(item)}
-                  />
-                  <div className="badge">
-                    {item.stokHabis ? "Habis" : item.kategori}
+            {config?.fitur.kategoriMenu ? (
+              grupMenu.length === 0 ? (
+                <p className="muted">Menu tidak ditemukan.</p>
+              ) : (
+                grupMenu.map((grup) => (
+                  <div className="kategori-grup" key={grup.kategori}>
+                    <h3 className="kategori-judul">{grup.kategori}</h3>
+                    <section className="grid">{grup.items.map(renderKartu)}</section>
                   </div>
-                  <div className="card-title">{item.nama}</div>
-                  <div className="price">{formatRupiah(item.harga)}</div>
-                </button>
-              ))}
-            </section>
+                ))
+              )
+            ) : (
+              <section className="grid">{menuTersaring.map(renderKartu)}</section>
+            )}
           </>
         )}
       </main>
+
+      {struk && (
+        <StrukPembayaran
+          order={struk.order}
+          payment={struk.payment}
+          namaMenu={(id) => menu.find((m) => m.id === id)?.nama ?? `Menu #${id}`}
+          onTutup={() => setStruk(null)}
+        />
+      )}
     </div>
   );
 }

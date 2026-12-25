@@ -93,12 +93,16 @@ async function main() {
         createdAt: kemarin,
         status: "COMPLETED" as const,
         channel: "DINE_IN" as const,
+        customerName: "Pelanggan Contoh",
+        nomorMeja: "1",
         total: 35000,
         items: [
           { menuItemId: 1, quantity: 2, unitPrice: 15000 },
           { menuItemId: 4, quantity: 1, unitPrice: 5000 }
         ],
-        payments: [{ method: "CASH" as PaymentMethod, amount: 35000, paidAt: kemarin }]
+        payments: [
+          { method: "CASH" as PaymentMethod, amount: 35000, cashReceived: 50000, paidAt: kemarin }
+        ]
       },
       {
         code: "A-001",
@@ -106,15 +110,14 @@ async function main() {
         createdAt: sekarang,
         status: "COMPLETED" as const,
         channel: "TAKEAWAY" as const,
+        customerName: "Pelanggan Contoh",
+        nomorTelepon: "081234567890",
         total: 28000,
         items: [
           { menuItemId: 2, quantity: 1, unitPrice: 13000 },
           { menuItemId: 3, quantity: 1, unitPrice: 20000 }
         ],
-        payments: [
-          { method: "CASH" as PaymentMethod, amount: 13000, paidAt: sekarang },
-          { method: "QRIS" as PaymentMethod, amount: 15000, paidAt: sekarang }
-        ]
+        payments: [{ method: "QRIS" as PaymentMethod, amount: 28000, paidAt: sekarang }]
       },
       {
         code: "A-002",
@@ -123,6 +126,7 @@ async function main() {
         status: "CANCELLED" as const,
         cancelReason: "Pelanggan membatalkan",
         channel: "DINE_IN" as const,
+        nomorMeja: "2",
         total: 20000,
         items: [{ menuItemId: 3, quantity: 1, unitPrice: 20000 }],
         payments: []
@@ -137,11 +141,20 @@ async function main() {
           createdAt: o.createdAt,
           status: o.status,
           channel: o.channel,
-          customerName: o.channel === "TAKEAWAY" ? "Pelanggan Contoh" : null,
+          customerName: "customerName" in o ? o.customerName : null,
+          nomorMeja: "nomorMeja" in o ? o.nomorMeja : null,
+          nomorTelepon: "nomorTelepon" in o ? o.nomorTelepon : null,
           cancelReason: "cancelReason" in o ? o.cancelReason : null,
           total: o.total,
           items: { create: o.items },
-          payments: { create: o.payments }
+          payments: {
+            create: o.payments.map((p) => ({
+              method: p.method,
+              amount: p.amount,
+              paidAt: p.paidAt,
+              cashReceived: "cashReceived" in p ? p.cashReceived : null
+            }))
+          }
         }
       });
     }

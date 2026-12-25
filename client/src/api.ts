@@ -41,6 +41,17 @@ export interface MenuItemApi {
   categoryId?: number | null;
 }
 
+export interface KategoriApi {
+  id: number;
+  name: string;
+  sortOrder: number;
+}
+
+export interface MasukanKategori {
+  name: string;
+  sortOrder?: number;
+}
+
 export interface MasukanMenu {
   name: string;
   price: number;
@@ -88,7 +99,14 @@ export interface PembayaranApi {
   id: number;
   method: "CASH" | "QRIS" | "BANK_TRANSFER";
   amount: number;
-  paidAt?: string;
+  cashReceived?: number | null;
+  senderName?: string | null;
+  paidAt: string;
+}
+
+export interface HasilPembayaranApi {
+  payment: PembayaranApi;
+  change: number;
 }
 
 export interface OrderApi {
@@ -98,8 +116,14 @@ export interface OrderApi {
   channel: "DINE_IN" | "TAKEAWAY" | "DELIVERY";
   status: StatusPesanan;
   customerName: string | null;
+  customerId?: number | null;
+  customer?: { id: number; name: string; phone: string } | null;
+  nomorMeja?: string | null;
+  nomorTelepon?: string | null;
   cancelReason?: string | null;
   total: number;
+  tableId?: number | null;
+  table?: { number: number } | null;
   createdAt: string;
   items: ItemPesananApi[];
   payments: PembayaranApi[];
@@ -209,6 +233,25 @@ export async function hapusMenu(id: number): Promise<void> {
   if (!res.ok) throw new Error(await pesanGalat(res, "Gagal menghapus menu"));
 }
 
+export async function ambilKategori(): Promise<KategoriApi[]> {
+  const res = await fetch(urlApi("/api/categories"), DASAR_FETCH);
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal memuat kategori menu"));
+  const data = (await res.json()) as { categories: KategoriApi[] };
+  return data.categories;
+}
+
+export async function buatKategori(masukan: MasukanKategori): Promise<KategoriApi> {
+  const res = await fetch(urlApi("/api/categories"), {
+    ...DASAR_FETCH,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(masukan)
+  });
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal membuat kategori menu"));
+  const data = (await res.json()) as { category: KategoriApi };
+  return data.category;
+}
+
 export async function ambilPengguna(): Promise<PenggunaApi[]> {
   const res = await fetch(urlApi("/api/users"), DASAR_FETCH);
   if (!res.ok) throw new Error(await pesanGalat(res, "Gagal memuat akun staf"));
@@ -247,14 +290,23 @@ export async function ambilPesanan(filter: {
   from?: string;
   to?: string;
   status?: StatusPesanan;
+  unpaid?: boolean;
 } = {}): Promise<OrderApi[]> {
   const query = new URLSearchParams();
   if (filter.from) query.set("from", filter.from);
   if (filter.to) query.set("to", filter.to);
   if (filter.status) query.set("status", filter.status);
+  if (filter.unpaid) query.set("unpaid", "true");
   const suffix = query.toString() ? `?${query.toString()}` : "";
   const res = await fetch(urlApi(`/api/orders${suffix}`), DASAR_FETCH);
   if (!res.ok) throw new Error(await pesanGalat(res, "Gagal memuat pesanan"));
+  const data = (await res.json()) as { orders: OrderApi[] };
+  return data.orders;
+}
+
+export async function ambilPesananDapur(): Promise<OrderApi[]> {
+  const res = await fetch(urlApi("/api/kitchen/orders"), DASAR_FETCH);
+  if (!res.ok) throw new Error(await pesanGalat(res, "Gagal memuat antrean dapur"));
   const data = (await res.json()) as { orders: OrderApi[] };
   return data.orders;
 }
@@ -290,18 +342,13 @@ export async function ubahStatusPesanan(
   return data.order;
 }
 
-export interface OrderDibuat {
-  id: number;
-  code: string;
-  total: number;
-  status: "NEW" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
-}
-
 export async function buatOrder(masukan: {
   channel: "DINE_IN" | "TAKEAWAY" | "DELIVERY";
   customerName?: string;
+  nomorMeja?: string;
+  nomorTelepon?: string;
   items: { menuItemId: number; quantity: number }[];
-}): Promise<OrderDibuat> {
+}): Promise<OrderApi> {
   const res = await fetch(urlApi("/api/orders"), {
     ...DASAR_FETCH,
     method: "POST",
@@ -312,25 +359,31 @@ export async function buatOrder(masukan: {
     const data = (await res.json().catch(() => ({}))) as { message?: string };
     throw new Error(data.message ?? "Gagal membuat pesanan");
   }
-  const data = (await res.json()) as { order: OrderDibuat };
+  const data = (await res.json()) as { order: OrderApi };
   return data.order;
 }
 
 export async function catatPembayaran(
   orderId: number,
   method: "CASH" | "QRIS" | "BANK_TRANSFER",
-  amount: number
-): Promise<void> {
+  amount: number,
+  cashReceived?: number
+): Promise<HasilPembayaranApi> {
   const res = await fetch(urlApi(`/api/orders/${orderId}/payments`), {
     ...DASAR_FETCH,
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ method, amount })
+    body: JSON.stringify({
+      method,
+      amount,
+      ...(method === "CASH" && cashReceived !== undefined ? { cashReceived } : {})
+    })
   });
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { message?: string };
     throw new Error(data.message ?? "Gagal mencatat pembayaran");
   }
+  return (await res.json()) as HasilPembayaranApi;
 }
 
 export async function ambilLaporan(dari: string, sampai: string): Promise<LaporanPenjualan> {

@@ -2,11 +2,42 @@ import { z } from "zod";
 import type { AppContext } from "../../config/context.js";
 import { KesalahanDomain } from "../errors.js";
 
+const HOST_BERBAGI = [
+  "share.google",
+  "photos.app.goo.gl",
+  "maps.app.goo.gl",
+  "drive.google.com",
+  "photos.google.com",
+  "maps.google.com"
+];
+
+function urlFotoDiizinkan(nilai: string): boolean {
+  if (nilai === "" || (nilai.startsWith("/") && !nilai.startsWith("//"))) return true;
+  if (!/^https?:\/\//i.test(nilai)) return false;
+  try {
+    const host = new URL(nilai).hostname.toLowerCase();
+    return !HOST_BERBAGI.some((h) => host === h || host.endsWith(`.${h}`));
+  } catch {
+    return false;
+  }
+}
+
+const FotoUrlSchema = z
+  .string()
+  .trim()
+  .max(2048, "URL foto terlalu panjang")
+  .refine(urlFotoDiizinkan, {
+    message:
+      "URL foto harus berupa tautan langsung ke gambar (http/https), path /, atau kosong; tautan halaman berbagi seperti share.google/Google Drive tidak didukung"
+  })
+  .transform((nilai) => (nilai === "" ? null : nilai))
+  .nullish();
+
 export const BuatMenuSchema = z.object({
   name: z.string().trim().min(1, "Nama menu wajib diisi"),
   price: z.number().int().positive("Harga harus bilangan bulat rupiah positif"),
   description: z.string().trim().nullish(),
-  photoUrl: z.string().trim().nullish(),
+  photoUrl: FotoUrlSchema,
   categoryId: z.number().int().positive().nullish(),
   soldOut: z.boolean().optional()
 });
@@ -16,7 +47,7 @@ export const UbahMenuSchema = z
     name: z.string().trim().min(1, "Nama menu wajib diisi").optional(),
     price: z.number().int().positive("Harga harus bilangan bulat rupiah positif").optional(),
     description: z.string().trim().nullish(),
-    photoUrl: z.string().trim().nullish(),
+    photoUrl: FotoUrlSchema,
     categoryId: z.number().int().positive().nullish(),
     soldOut: z.boolean().optional()
   })
@@ -37,7 +68,23 @@ export function daftarMenu(ctx: AppContext) {
   return ctx.prisma.menuItem.findMany({ orderBy: { id: "asc" } });
 }
 
-export function buatMenu(ctx: AppContext, masukan: z.infer<typeof BuatMenuSchema>) {
+async function pastikanKategoriValid(ctx: AppContext, categoryId: number | null | undefined) {
+  if (categoryId === undefined || categoryId === null) return;
+  if (!ctx.fitur.kategoriMenu) {
+    throw new KesalahanDomain(
+      "FEATURE_DISABLED",
+      404,
+      "Fitur kategori menu tidak aktif pada produk ini"
+    );
+  }
+  const kategori = await ctx.prisma.category.findUnique({ where: { id: categoryId } });
+  if (!kategori) {
+    throw new KesalahanDomain("CATEGORY_NOT_FOUND", 400, "Kategori tidak ditemukan");
+  }
+}
+
+export async function buatMenu(ctx: AppContext, masukan: z.infer<typeof BuatMenuSchema>) {
+  await pastikanKategoriValid(ctx, masukan.categoryId);
   return ctx.prisma.menuItem.create({
     data: {
       name: masukan.name,
@@ -74,6 +121,7 @@ export async function ubahMenu(
   if (!menu) {
     throw new KesalahanDomain("MENU_NOT_FOUND", 404, "Menu tidak ditemukan");
   }
+  await pastikanKategoriValid(ctx, masukan.categoryId);
 
   const data: Record<string, unknown> = {};
   for (const kolom of KOLOM_OWNER) {

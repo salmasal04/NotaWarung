@@ -24,6 +24,12 @@ export interface DataMenu {
   categoryId?: number | null;
 }
 
+export interface DataKategori {
+  id: number;
+  name: string;
+  sortOrder: number;
+}
+
 export interface DataPembayaran {
   id: number;
   orderId: number;
@@ -52,6 +58,13 @@ export interface DataDeliveryInfo {
   fee: number;
 }
 
+export interface DataCustomer {
+  id: number;
+  name: string;
+  phone: string;
+  points: number;
+}
+
 export interface DataPesanan {
   id: number;
   code: string;
@@ -59,6 +72,9 @@ export interface DataPesanan {
   channel: "DINE_IN" | "TAKEAWAY" | "DELIVERY";
   status: "NEW" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
   customerName?: string | null;
+  customerId?: number | null;
+  nomorMeja?: string | null;
+  nomorTelepon?: string | null;
   cancelReason?: string | null;
   total: number;
   tableId?: number | null;
@@ -73,8 +89,62 @@ export interface DataPesanan {
 export class FakePrisma {
   staff: DataStaff[] = [];
   menuItems: DataMenu[] = [];
+  categories: DataKategori[] = [];
+  customers: DataCustomer[] = [];
   orders: DataPesanan[] = [];
   payments: DataPembayaran[] = [];
+
+  customerModel = {
+    findUnique: async ({ where }: { where: { id?: number; phone?: string } }) =>
+      this.customers.find(
+        (c) =>
+          (where.id !== undefined && c.id === where.id) ||
+          (where.phone !== undefined && c.phone === where.phone)
+      ) ?? null,
+    create: async ({ data }: { data: { name: string; phone: string } }) => {
+      const id = this.customers.reduce((maks, c) => Math.max(maks, c.id), 0) + 1;
+      const customer: DataCustomer = {
+        id,
+        name: data.name,
+        phone: data.phone,
+        points: 0
+      };
+      this.customers.push(customer);
+      return customer;
+    }
+  };
+
+  categoryModel = {
+    findMany: async ({
+      orderBy
+    }: { orderBy?: Array<{ sortOrder?: "asc" | "desc" } | { id?: "asc" | "desc" }> } = {}) => {
+      const hasil = [...this.categories];
+      // Cukup dukung pengurutan sortOrder lalu id seperti yang dipakai daftarKategori.
+      const urutanSort = orderBy?.find((o) => "sortOrder" in o)?.sortOrder ?? "asc";
+      const urutanId = orderBy?.find((o) => "id" in o)?.id ?? "asc";
+      hasil.sort((a, b) => {
+        const selisih = a.sortOrder - b.sortOrder;
+        if (selisih !== 0) return urutanSort === "desc" ? -selisih : selisih;
+        const selisihId = a.id - b.id;
+        return urutanId === "desc" ? -selisihId : selisihId;
+      });
+      return hasil;
+    },
+    findUnique: async ({ where }: { where: { id: number } }) =>
+      this.categories.find((k) => k.id === where.id) ?? null,
+    findFirst: async ({ where }: { where?: { name?: string } } = {}) =>
+      this.categories.find((k) => where?.name === undefined || k.name === where.name) ?? null,
+    create: async ({ data }: { data: { name: string; sortOrder?: number } }) => {
+      const id = this.categories.reduce((maks, k) => Math.max(maks, k.id), 0) + 1;
+      const kategori: DataKategori = {
+        id,
+        name: data.name,
+        sortOrder: data.sortOrder ?? 0
+      };
+      this.categories.push(kategori);
+      return kategori;
+    }
+  };
 
   staffModel = {
     findUnique: async ({ where }: { where: { id?: number; email?: string } }) => {
@@ -217,6 +287,9 @@ export class FakePrisma {
         channel: data.channel as DataPesanan["channel"],
         status: (data.status as DataPesanan["status"]) ?? "NEW",
         customerName: (data.customerName as string | null) ?? null,
+        customerId: (data.customerId as number | null) ?? null,
+        nomorMeja: (data.nomorMeja as string | null) ?? null,
+        nomorTelepon: (data.nomorTelepon as string | null) ?? null,
         cancelReason: (data.cancelReason as string | null) ?? null,
         total: Number(data.total),
         tableId: (data.tableId as number | null) ?? null,
@@ -280,6 +353,8 @@ export class FakePrisma {
   get prisma(): PrismaClient {
     return {
       staff: this.staffModel,
+      category: this.categoryModel,
+      customer: this.customerModel,
       menuItem: this.menuItemModel,
       orderItem: this.orderItemModel,
       order: this.orderModel,
@@ -301,6 +376,10 @@ export class FakePrisma {
         menuItem: this.menuItems.find((m) => m.id === it.menuItemId) ?? { name: "Menu" }
       })),
       payments: order.payments,
+      customer: order.customerId
+        ? this.customers.find((c) => c.id === order.customerId) ?? null
+        : null,
+      table: null,
       deliveryInfo: order.deliveryInfo ?? null
     };
   }

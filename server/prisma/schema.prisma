@@ -92,6 +92,10 @@ model Order {
   channel      Channel
   status       OrderStatus    @default(NEW)
   customerName String?
+  customerId   Int?
+  customer     Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  nomorMeja    String?
+  nomorTelepon String?
   cancelReason String?
   total        Int            @default(0) // dihitung server, bilangan bulat rupiah
   tableId      Int?
@@ -104,6 +108,7 @@ model Order {
 
   @@unique([orderDate, code])
   @@index([createdAt, status])
+  @@index([customerId])
 }
 
 model OrderItem {
@@ -144,10 +149,11 @@ model DeliveryInfo {
 }
 
 model Customer {
-  id          Int          @id @default(autoincrement())
-  name        String
-  phone       String       @unique
-  points      Int          @default(0)
+  id           Int          @id @default(autoincrement())
+  name         String
+  phone        String       @unique
+  points       Int          @default(0)
+  orders       Order[]
   pointEntries PointEntry[]
 }
 

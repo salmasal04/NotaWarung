@@ -11,9 +11,11 @@ import {
   type MenuItemApi,
   type MetodeBayarKonfigurasi,
   type OrderApi,
+  type PembayaranApi,
   type Peran,
   type StatusPesanan
 } from "../api";
+import StrukPembayaran from "./StrukPembayaran";
 
 interface Props {
   peran: Peran[];
@@ -57,23 +59,38 @@ export default function DaftarPesanan({ peran, metodeBayar, onBerubah }: Props) 
   const [editItems, setEditItems] = useState<ItemEdit[]>([]);
   const [pilihMenu, setPilihMenu] = useState("");
   const [menyimpan, setMenyimpan] = useState(false);
+  const [filterStatus, setFilterStatus] = useState<"" | StatusPesanan>("");
+  const [hanyaBelumDibayar, setHanyaBelumDibayar] = useState(false);
+  const [uangDiterima, setUangDiterima] = useState<Record<number, string>>({});
+  const [struk, setStruk] = useState<{ order: OrderApi; payment: PembayaranApi } | null>(null);
 
   const bisaKasir = peran.includes("CASHIER") || peran.includes("OWNER");
   const bisaUbahStatus = bisaKasir || peran.includes("KITCHEN");
 
   const muat = useCallback(async () => {
     try {
-      const data = await ambilPesanan({ from: hariIni(), to: hariIni() });
+      // FR-ORD-05: daftar pesanan hari ini, saring menurut status atau belum dibayar.
+      const data = await ambilPesanan({
+        from: hariIni(),
+        to: hariIni(),
+        ...(filterStatus ? { status: filterStatus } : {}),
+        ...(hanyaBelumDibayar ? { unpaid: true } : {})
+      });
       setOrders(data);
       setGalat(null);
     } catch (err) {
       setGalat(err instanceof Error ? err.message : "Gagal memuat pesanan");
     }
+  }, [filterStatus, hanyaBelumDibayar]);
+
+  useEffect(() => {
+    void ambilMenu()
+      .then(setMenu)
+      .catch(() => setMenu([]));
   }, []);
 
   useEffect(() => {
     void muat();
-    void ambilMenu().then(setMenu).catch(() => setMenu([]));
     // FR-ORD-05: daftar pesanan diperbarui otomatis tiap 5 detik.
     const timer = window.setInterval(() => void muat(), 5000);
     return () => window.clearInterval(timer);
@@ -166,11 +183,27 @@ export default function DaftarPesanan({ peran, metodeBayar, onBerubah }: Props) 
     const terbayar = order.payments.reduce((jumlah, p) => jumlah + p.amount, 0);
     const kurang = Math.max(order.total - terbayar, 0);
     if (kurang <= 0) return;
+    const tunai = metode === "TUNAI";
+    const nominal = Number(uangDiterima[order.id] ?? "");
+    if (tunai && (!Number.isInteger(nominal) || nominal < kurang)) {
+      setGalat("Uang diterima harus bilangan bulat dan tidak kurang dari total pesanan");
+      return;
+    }
     setGalat(null);
     setPesan(null);
     try {
-      await catatPembayaran(order.id, METODE_API[metode], kurang);
-      setPesan(`Pembayaran pesanan ${order.code} dicatat (${formatRupiah(kurang)}).`);
+      const hasil = await catatPembayaran(
+        order.id,
+        METODE_API[metode],
+        kurang,
+        tunai ? nominal : undefined
+      );
+      setPesan(
+        `Pembayaran pesanan ${order.code} dicatat (${formatRupiah(kurang)})` +
+          (tunai ? `. Kembalian ${formatRupiah(hasil.change)}.` : ".")
+      );
+      setUangDiterima((prev) => ({ ...prev, [order.id]: "" }));
+      setStruk({ order, payment: hasil.payment });
       await muat();
       onBerubah?.();
     } catch (err) {
@@ -217,6 +250,32 @@ export default function DaftarPesanan({ peran, metodeBayar, onBerubah }: Props) 
         </div>
       </div>
 
+      <div className="filter-row">
+        <label>
+          Status
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value as "" | StatusPesanan)}
+            aria-label="Saring menurut status"
+          >
+            <option value="">Semua status</option>
+            {(Object.keys(LABEL_STATUS) as StatusPesanan[]).map((status) => (
+              <option key={status} value={status}>
+                {LABEL_STATUS[status]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={hanyaBelumDibayar}
+            onChange={(e) => setHanyaBelumDibayar(e.target.checked)}
+          />
+          Hanya belum dibayar
+        </label>
+      </div>
+
       {galat && <p className="error">{galat}</p>}
       {pesan && <p className="sukses">{pesan}</p>}
 
@@ -230,6 +289,8 @@ export default function DaftarPesanan({ peran, metodeBayar, onBerubah }: Props) 
             const terbayar = order.payments.reduce((jumlah, p) => jumlah + p.amount, 0);
             const kurang = Math.max(order.total - terbayar, 0);
             const bisaDiedit = order.status === "NEW" && order.payments.length === 0 && bisaKasir;
+            const bisaDibatalkan =
+              order.status === "NEW" && order.payments.length === 0 && bisaKasir;
             const sedangDiedit = editOrder?.id === order.id;
             return (
               <article className="order-card" key={order.id}>
@@ -246,13 +307,17 @@ export default function DaftarPesanan({ peran, metodeBayar, onBerubah }: Props) 
                         minute: "2-digit"
                       })}
                       {order.customerName ? ` • ${order.customerName}` : ""}
+                      {order.nomorMeja ? ` • Meja ${order.nomorMeja}` : ""}
+                      {order.nomorTelepon ? ` • Telp ${order.nomorTelepon}` : ""}
                     </div>
                   </div>
                   <div className="order-total">
                     <small className="muted">
-                      {kurang > 0
-                        ? `Belum lunas (${formatRupiah(kurang)})`
-                        : "Lunas"}
+                      {order.status === "CANCELLED"
+                        ? "Dibatalkan"
+                        : kurang > 0
+                          ? `Belum lunas (${formatRupiah(kurang)})`
+                          : "Lunas"}
                     </small>
                     <strong>{formatRupiah(order.total)}</strong>
                   </div>
@@ -292,37 +357,83 @@ export default function DaftarPesanan({ peran, metodeBayar, onBerubah }: Props) 
                       Majukan ke {LABEL_STATUS[STATUS_BERIKUT[order.status]!]}
                     </button>
                   )}
-                  {bisaKasir &&
-                    (order.status === "NEW" || order.status === "PREPARING") && (
-                      <button
-                        className="secondary kecil bahaya"
-                        type="button"
-                        onClick={() => void batalkan(order)}
-                      >
-                        Batalkan
-                      </button>
-                    )}
+                  {bisaDibatalkan && (
+                    <button
+                      className="secondary kecil bahaya"
+                      type="button"
+                      onClick={() => void batalkan(order)}
+                    >
+                      Batalkan
+                    </button>
+                  )}
                 </div>
 
                 {bisaKasir && order.status !== "CANCELLED" && kurang > 0 && (
-                  <div className="bayar-row">
-                    <select
-                      value={metode}
-                      onChange={(e) => setMetode(e.target.value as MetodeBayarKonfigurasi)}
-                      aria-label="Metode pembayaran"
-                    >
-                      {metodeBayar.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="bayar-box">
+                    <div className="bayar-row">
+                      <select
+                        value={metode}
+                        onChange={(e) => setMetode(e.target.value as MetodeBayarKonfigurasi)}
+                        aria-label="Metode pembayaran"
+                      >
+                        {metodeBayar.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                      {metode === "TUNAI" && (
+                        <label className="input-tunai">
+                          Uang diterima (Rp)
+                          <input
+                            type="number"
+                            min={kurang}
+                            step={1}
+                            inputMode="numeric"
+                            placeholder={`Min. ${kurang}`}
+                            value={uangDiterima[order.id] ?? ""}
+                            onChange={(e) =>
+                              setUangDiterima((prev) => ({
+                                ...prev,
+                                [order.id]: e.target.value
+                              }))
+                            }
+                          />
+                        </label>
+                      )}
+                      <button
+                        className="cta kecil"
+                        type="button"
+                        disabled={
+                          metode === "TUNAI" &&
+                          (!Number.isInteger(Number(uangDiterima[order.id] ?? "")) ||
+                            Number(uangDiterima[order.id] ?? "") < kurang)
+                        }
+                        onClick={() => void bayar(order)}
+                      >
+                        Catat Pembayaran
+                      </button>
+                    </div>
+                    {metode === "TUNAI" && (() => {
+                      const nominal = Number(uangDiterima[order.id] ?? "");
+                      if (!Number.isInteger(nominal) || nominal < kurang) return null;
+                      return (
+                        <small className="muted">
+                          Kembalian: <strong>{formatRupiah(nominal - kurang)}</strong>
+                        </small>
+                      );
+                    })()}
+                  </div>
+                )}
+
+                {order.payments.length > 0 && (
+                  <div className="row-actions">
                     <button
-                      className="cta kecil"
+                      className="secondary kecil"
                       type="button"
-                      onClick={() => void bayar(order)}
+                      onClick={() => setStruk({ order, payment: order.payments[0] })}
                     >
-                      Catat Pembayaran
+                      Lihat Struk / Cetak
                     </button>
                   </div>
                 )}
@@ -402,6 +513,15 @@ export default function DaftarPesanan({ peran, metodeBayar, onBerubah }: Props) 
             );
           })}
         </div>
+      )}
+
+      {struk && (
+        <StrukPembayaran
+          order={struk.order}
+          payment={struk.payment}
+          namaMenu={namaMenu}
+          onTutup={() => setStruk(null)}
+        />
       )}
     </section>
   );

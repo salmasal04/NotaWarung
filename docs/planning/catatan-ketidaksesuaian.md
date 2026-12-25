@@ -12,7 +12,7 @@ Dibuat saat implementasi fitur rekap pesanan/laporan (FR-REP). Sesuai `AGENTS.md
 | Peran | `OWNER`, `CASHIER`, `KITCHEN` | `Pemilik`, `Staf` | Pakai enum SRS `OWNER`, `CASHIER`, `KITCHEN` di kode & API; frontend menampilkan label Indonesia. |
 | Status pesanan | `NEW`, `PREPARING`, `READY`, `COMPLETED`, `CANCELLED` | `DIPROSES`, `DISAJIKAN`, `SELESAI`, `DIBATALKAN` | Pakai enum SRS. |
 | Metode bayar | `CASH`, `QRIS`, `BANK_TRANSFER` | `TUNAI`, `QRIS`, `TRANSFER` | Konfigurasi JSON tetap memakai `TUNAI`/`QRIS`/`TRANSFER`; pemetaan ke enum SRS ada di `batasanFitur.ts`. |
-| Pembayaran per pesanan | Boleh lebih dari satu `Payment` | `AGENTS.md` & diagram data menyebut paling banyak satu | Ikuti SRS: satu pesanan boleh punya beberapa `Payment`. |
+| Pembayaran per pesanan | Satu pesanan hanya punya satu `Payment` (`FR-PAY-01`) | `AGENTS.md` & diagram data menyebut paling banyak satu | Sesuai SRS: satu pesanan tepat satu pembayaran; pembayaran kedua ditolak `409 ORDER_ALREADY_PAID`. |
 | Endpoint rekap | `GET /api/reports/sales?from=&to=` (Inti), `GET /api/reports/orders.csv?from=&to=` (EksporCSV) | `arsitektur.md` menyebut `/api/reports/daily` dan `/api/reports/orders.csv` | Ikuti SRS: `/api/reports/sales` + `/api/reports/orders.csv`. |
 
 ## 2. Area SRS yang belum terwujud penuh di konfigurasi JSON saat ini
@@ -55,3 +55,38 @@ Catatan kontrak:
 - Endpoint menu mengikuti SRS `/api/menu`; path lama `/api/menu-items` tetap tersedia sebagai alias agar kompatibel.
 - Respons daftar menu tetap `{ items: [...] }`, akun staf `{ users: [...] }` / `{ user: ... }`, dan pesanan `{ order: ... }`.
 - Frontend menambahkan tab **Pesanan**, **Kelola Menu**, dan **Akun Staf** sesuai peran. Pada produk Bayar di Akhir, pesanan dari kasir tidak langsung dibayar agar dapat diubah/dibayar dari tab Pesanan.
+
+## 6. Implementasi FR-MENU-03, FR-KDS-01/02, FR-ORD-03, dan FR-ORD-05
+
+| ID kebutuhan | Prioritas | Implementasi | Uji otomatis |
+|---|---|---|---|
+| FR-MENU-03 | Should (Kategori Menu) | `GET/POST /api/categories` di `server/src/features/kategori-menu/`; `categoryId` pada menu divalidasi di `menu.service.ts`; layar kasir mengelompokkan menu per kategori | `server/tests/kategori.api.test.ts` |
+| FR-KDS-01 | Must (Layar Dapur) | `GET /api/kitchen/orders` di `server/src/features/layar-dapur/`; pesanan `NEW` diurutkan dari yang paling lama, lengkap item, jumlah, dan penanda | `server/tests/dapur-orders.api.test.ts` |
+| FR-KDS-02 | Must (Layar Dapur) | Tombol **Tandai Disajikan** di `client/src/components/LayarDapur.tsx` memakai `POST /api/orders/{id}/status` (`PREPARING`); polling 5 detik di layar dapur dan daftar pesanan | `server/tests/dapur-orders.api.test.ts` |
+| FR-ORD-03 | Must (Inti) | Status berurutan `NEW -> PREPARING -> READY -> COMPLETED`; pembatalan hanya dari `NEW`, belum ada pembayaran, dan wajib `cancelReason` | `server/tests/dapur-orders.api.test.ts` |
+| FR-ORD-05 | Must (Inti) | `GET /api/orders` mendukung `status`, `from`/`to`, dan `unpaid=true`; tab **Pesanan** punya saringan status/belum dibayar dan polling 5 detik | `server/tests/dapur-orders.api.test.ts` |
+| FR-CFG-2 | Must (Inti) | Endpoint `/api/categories` dan `/api/kitchen/orders` menjawab `404` saat fiturnya nonaktif; menu dengan `categoryId` ditolak `404 FEATURE_DISABLED` di produk tanpa kategori | `server/tests/kategori.api.test.ts`, `server/tests/dapur-orders.api.test.ts` |
+
+Catatan keputusan:
+- Kategori Menu hanya aktif di `dapur.json` dan `lengkap.json`; di `mini.json` endpoint kategori tidak terdaftar dan `categoryId` ditolak.
+- Pesanan tanpa kategori tetap valid (`categoryId: null`) dan ditampilkan pada kelompok "Tanpa kategori" saat fitur aktif.
+- Layar dapur menampilkan penanda dari `nomorMeja`, `nomorTelepon`, dan/atau `customerName`. Pembatalan di UI hanya ditawarkan untuk pesanan `NEW` yang belum memiliki pembayaran.
+- Filter `unpaid=true` mengembalikan pesanan yang total pembayarannya masih di bawah total dan bukan `CANCELLED`.
+- Perubahan status dari layar dapur memakai endpoint inti yang sama sehingga semua layar yang polling tiap 5 detik ikut memperbarui tampilan.
+
+## 7. Implementasi penanda pesanan, validasi pembayaran, dan struk cetak
+
+| ID kebutuhan | Prioritas | Implementasi | Uji otomatis |
+|---|---|---|---|
+| FR-ORD-06 | Must (Penanda Pesanan) | `BuatOrderSchema` + `buatOrder` mewajibkan minimal satu penanda yang aktif dan menolak penanda nonaktif dengan `404 FEATURE_DISABLED` | `server/tests/penanda.api.test.ts` |
+| FR-ORD-07 | Must (Nomor Meja) | Kolom `Order.nomorMeja` bebas diisi; ditampilkan di daftar pesanan belum dibayar, layar dapur, dan struk | `server/tests/penanda.api.test.ts` |
+| FR-ORD-08 | Should (Nomor Telepon) | Kolom `Order.nomorTelepon` dinormalisasi; `Customer` dicocokkan berdasarkan nomor atau dibuat baru melalui relasi `Order.customerId` | `server/tests/penanda.api.test.ts` |
+| FR-PAY-01 | Must (Inti) | `catatPembayaran` menolak pesanan batal, pembayaran kedua (`409 ORDER_ALREADY_PAID`), dan `amount` yang tidak sama dengan total (`400 PAYMENT_AMOUNT_MISMATCH`) | `server/tests/payments.api.test.ts` |
+| FR-PAY-02 | Must (Tunai) | `cashReceived` wajib untuk `CASH`, kurang dari total ditolak (`400 INSUFFICIENT_CASH`), dan respons mengembalikan `change`; UI menampilkan kembalian | `server/tests/payments.api.test.ts` |
+| FR-PAY-07 | Should (Inti) | `client/src/components/StrukPembayaran.tsx` menampilkan kode, item, total, metode, waktu bayar, uang diterima/kembalian, dan tombol cetak browser; dapat dibuka ulang dari tab Pesanan | `server/tests/payments.api.test.ts` |
+
+Catatan keputusan:
+- Perubahan schema bersifat aditif: `Order.customerId`, `Order.nomorMeja`, `Order.nomorTelepon`, relasi `Customer.orders`, dan migrasi `20261225000001_penanda_pesanan`.
+- Nomor telepon dinormalisasi ke format lokal `08...` (awalan `+62`/`62`/`8` diseragamkan) agar pelanggan yang sama dikenali.
+- Validasi `photoUrl` menu menolak tautan halaman berbagi (`share.google`, Google Drive/Photos/Maps) dan menerima tautan langsung gambar atau path lokal; form pengelolaan menu menampilkan pratinjau dan pesan bila gambar gagal dimuat.
+- Seed contoh diperbarui agar setiap pesanan memiliki paling banyak satu pembayaran dan mengisi penanda yang sesuai.

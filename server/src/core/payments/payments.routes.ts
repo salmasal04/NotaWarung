@@ -19,7 +19,7 @@ export function buatRouterPayments(ctx: AppContext): Router {
           return;
         }
         const masukan = CatatPembayaranSchema.parse(req.body);
-        res.status(201).json({ payment: await catatPembayaran(ctx, id, masukan) });
+        res.status(201).json(await catatPembayaran(ctx, id, masukan));
       } catch (err) {
         if (err instanceof ZodError) {
           res.status(400).json({ error: "VALIDATION_ERROR", message: "Data pembayaran tidak valid" });

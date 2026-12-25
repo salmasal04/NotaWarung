@@ -10,7 +10,8 @@ export const FilterOrderSchema = z
   .object({
     status: z.enum(["NEW", "PREPARING", "READY", "COMPLETED", "CANCELLED"]).optional(),
     from: TanggalSchema.optional(),
-    to: TanggalSchema.optional()
+    to: TanggalSchema.optional(),
+    unpaid: z.enum(["true", "false"]).optional()
   })
   .refine((v) => !v.from || !v.to || v.from <= v.to, {
     message: "Tanggal mulai tidak boleh setelah tanggal akhir",
@@ -19,7 +20,15 @@ export const FilterOrderSchema = z
 
 export const BuatOrderSchema = z.object({
   channel: z.enum(["DINE_IN", "TAKEAWAY", "DELIVERY"]),
-  customerName: z.string().min(1).optional(),
+  customerName: z.string().trim().min(1).max(120).optional(),
+  nomorMeja: z.string().trim().min(1).max(50).optional(),
+  nomorTelepon: z
+    .string()
+    .trim()
+    .min(6, "Nomor telepon minimal 6 karakter")
+    .max(25, "Nomor telepon terlalu panjang")
+    .regex(/^[+0-9][0-9+\s()-]+$/, "Nomor telepon hanya boleh berisi angka, spasi, +, -, atau tanda kurung")
+    .optional(),
   tableId: z.number().int().positive().optional(),
   delivery: z
     .object({
@@ -65,19 +74,78 @@ export async function daftarOrder(ctx: AppContext, filter: z.infer<typeof Filter
   if (filter.from) createdAt.gte = jakartaDayBounds(filter.from).mulai;
   if (filter.to) createdAt.lte = jakartaDayBounds(filter.to).akhir;
 
-  return ctx.prisma.order.findMany({
+  const orders = await ctx.prisma.order.findMany({
     where: {
       ...(filter.status ? { status: filter.status } : {}),
       ...(createdAt.gte || createdAt.lte ? { createdAt } : {})
     },
-    include: { items: true, payments: true },
+    include: { items: { include: { menuItem: true } }, payments: true, customer: true },
     orderBy: { createdAt: "desc" }
   });
+  if (filter.unpaid !== "true") return orders;
+  return orders.filter((order) => {
+    if (order.status === "CANCELLED") return false;
+    const terbayar = order.payments.reduce((jumlah, p) => jumlah + p.amount, 0);
+    return terbayar < order.total;
+  });
+}
+
+export function normalisasiNomorTelepon(nilai: string): string {
+  const digit = nilai.replace(/\D/g, "");
+  if (digit.startsWith("62")) return `0${digit.slice(2)}`;
+  if (digit.startsWith("8")) return `0${digit}`;
+  return digit;
+}
+
+async function tautkanPelanggan(
+  ctx: AppContext,
+  nomorTelepon: string,
+  namaPelanggan?: string
+): Promise<{ customerId: number; nomorTelepon: string }> {
+  const phone = normalisasiNomorTelepon(nomorTelepon);
+  let customer = await ctx.prisma.customer.findUnique({ where: { phone } });
+  if (!customer) {
+    customer = await ctx.prisma.customer.create({
+      data: { name: namaPelanggan ?? phone, phone }
+    });
+  }
+  return { customerId: customer.id, nomorTelepon: phone };
 }
 
 export async function buatOrder(ctx: AppContext, masukan: z.infer<typeof BuatOrderSchema>) {
   if (!kanalDiizinkan(ctx.fitur, masukan.channel)) {
     throw new KesalahanDomain("FEATURE_DISABLED", 404, "Kanal pesanan tidak aktif pada produk ini");
+  }
+
+  // FR-ORD-06: hanya penanda yang aktif pada produk yang boleh dipakai,
+  // dan setiap pesanan wajib mengisi paling sedikit satu penanda aktif.
+  const pakaiNomorMeja = ctx.fitur.penandaPesanan.includes("NOMOR_MEJA");
+  const pakaiNomorTelepon = ctx.fitur.penandaPesanan.includes("NOMOR_TELEPON");
+  if (!pakaiNomorMeja && masukan.nomorMeja) {
+    throw new KesalahanDomain("FEATURE_DISABLED", 404, "Nomor meja tidak aktif pada produk ini");
+  }
+  if (!pakaiNomorTelepon && masukan.nomorTelepon) {
+    throw new KesalahanDomain("FEATURE_DISABLED", 404, "Nomor telepon tidak aktif pada produk ini");
+  }
+  if (!masukan.nomorMeja && !masukan.nomorTelepon) {
+    throw new KesalahanDomain(
+      "ORDER_MARKER_REQUIRED",
+      400,
+      "Isi nomor meja atau nomor telepon sesuai penanda yang aktif"
+    );
+  }
+
+  let customerId: number | null = null;
+  let nomorTelepon = masukan.nomorTelepon ?? null;
+  // FR-ORD-08: nomor telepon dicocokkan ke pelanggan lama atau membuat pelanggan baru.
+  if (masukan.nomorTelepon && pakaiNomorTelepon) {
+    const hasil = await tautkanPelanggan(
+      ctx,
+      masukan.nomorTelepon,
+      masukan.customerName?.trim() || undefined
+    );
+    customerId = hasil.customerId;
+    nomorTelepon = hasil.nomorTelepon;
   }
 
   const ids = Array.from(new Set(masukan.items.map((i) => i.menuItemId)));
@@ -114,6 +182,9 @@ export async function buatOrder(ctx: AppContext, masukan: z.infer<typeof BuatOrd
       channel: masukan.channel,
       status: "NEW",
       customerName: masukan.customerName ?? null,
+      customerId,
+      nomorMeja: masukan.nomorMeja ?? null,
+      nomorTelepon,
       total,
       tableId: masukan.tableId ?? null,
       items: { create: itemData },
@@ -130,7 +201,7 @@ export async function buatOrder(ctx: AppContext, masukan: z.infer<typeof BuatOrd
           }
         : {})
     },
-    include: { items: true, payments: true }
+    include: { items: { include: { menuItem: true } }, payments: true, customer: true }
   });
 }
 
@@ -148,8 +219,20 @@ export async function ubahStatus(
   }
 
   if (masukan.status === "CANCELLED") {
-    if (order.status !== "NEW" && order.status !== "PREPARING") {
-      throw new KesalahanDomain("INVALID_STATUS", 409, "Pembatalan hanya dari status NEW atau PREPARING");
+    if (order.status !== "NEW") {
+      throw new KesalahanDomain(
+        "INVALID_STATUS",
+        409,
+        "Pembatalan hanya dari status Diproses (NEW)"
+      );
+    }
+    const sudahDibayar = order.payments.some((p) => p.amount > 0);
+    if (sudahDibayar) {
+      throw new KesalahanDomain(
+        "ORDER_ALREADY_PAID",
+        409,
+        "Pesanan yang sudah dibayar tidak dapat dibatalkan"
+      );
     }
     if (!masukan.cancelReason) {
       throw new KesalahanDomain("CANCEL_REASON_REQUIRED", 400, "Alasan pembatalan wajib diisi");

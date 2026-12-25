@@ -10,7 +10,7 @@ NotaWarung adalah lini produk perangkat lunak untuk mencatat pesanan dan pembaya
 
 ## Struktur Repositori
 - `config/products/` — Konfigurasi produk (`mini.json`, `dapur.json`, `lengkap.json`)
-- `server/prisma/` — Skema tunggal PostgreSQL, migrasi pertama, dan seed (`seed.ts`)
+- `server/prisma/` — Skema tunggal PostgreSQL, migrasi, dan seed (`seed.ts`)
 - `server/src/config/` — Pemuat konfigurasi Zod, batasan antarfitur, zona waktu Asia/Jakarta, konteks aplikasi
 - `server/src/core/` — Modul inti aktif di semua varian: `auth`, `menu`, `orders`, `payments`, `reports`
 - `server/src/features/` — Fitur opsional (didaftarkan hanya bila aktif)
@@ -29,7 +29,7 @@ Rekap penjualan (`FR-REP-1`, `FR-REP-2`) adalah **modul inti**: aktif di ketiga 
 1. Salin `server/.env.example` ke `server/.env` lalu isi `DATABASE_URL` (PostgreSQL lokal/Neon) dan `SESSION_SECRET` (teks acak ≥ 16 karakter). **Jangan commit `.env`.**
 2. Dari folder `server/`:
    - `npm ci`
-   - `npm run db:migrate` (menerapkan `prisma/migrations/20261225000000_init`)
+   - `npm run db:migrate` (menerapkan seluruh migrasi di `prisma/migrations/`, termasuk migrasi penanda pesanan)
    - `npm run db:seed` (akun demo, menu, meja, dan data pesanan contoh)
    - `npm run dev` dengan `PRODUCT_CONFIG=mini.json` (atau `dapur.json` / `lengkap.json`)
 3. Dari folder `client/`: `npm ci && npm run dev`
@@ -77,10 +77,16 @@ Arti respons:
 
 | Endpoint | Peran | Keterangan |
 |---|---|---|
-| `GET/POST /api/menu` | Baca: semua pengguna login. Tulis: `OWNER` | Daftar dan tambah menu (`name`, `price`, `description`, `photoUrl`). Alias lama: `/api/menu-items`. |
+| `GET/POST /api/menu` | Baca: semua pengguna login. Tulis: `OWNER` | Daftar dan tambah menu (`name`, `price`, `description`, `photoUrl`). `photoUrl` harus tautan langsung gambar (`http/https`), path lokal `/...`, atau kosong; tautan halaman berbagi seperti `share.google`/Google Drive ditolak `400`. Alias lama: `/api/menu-items`. |
 | `PATCH /api/menu/{id}` | `OWNER` semua kolom; staf lain hanya `soldOut` | Ubah menu atau tandai habis/tersedia (`FR-MENU-01`, `FR-MENU-02`). |
 | `DELETE /api/menu/{id}` | `OWNER` | Hapus menu yang belum pernah dipesan; menu yang pernah dipesan ditolak `409` (`FR-MENU-01`). |
 | `PATCH /api/orders/{id}` | `CASHIER`, `OWNER` | Ganti daftar item `{ "items": [{ "menuItemId": 1, "quantity": 2 }] }`; hanya status `NEW` dan belum ada pembayaran (`FR-ORD-04`). |
+| `GET /api/orders?status=&from=&to=&unpaid=true` | Semua staf | Daftar pesanan; saring menurut status, rentang tanggal, atau `unpaid=true` untuk yang belum lunas (`FR-ORD-05`, `FR-PAY-06`). Memuat `nomorMeja`, `nomorTelepon`, dan `customer`. |
+| `POST /api/orders` | `CASHIER`, `OWNER` | Buat pesanan; wajib mengisi minimal satu penanda aktif (`nomorMeja` dan/atau `nomorTelepon`) sesuai konfigurasi (`FR-ORD-06`, `FR-ORD-07`, `FR-ORD-08`). Nomor telepon dinormalisasi dan dicocokkan ke `Customer` lama atau membuat pelanggan baru. |
+| `POST /api/orders/{id}/status` | Semua staf | Majukan status berurutan atau batalkan dengan `cancelReason`; pembatalan hanya dari `NEW` dan belum dibayar (`FR-ORD-03`). |
+| `POST /api/orders/{id}/payments` | `CASHIER`, `OWNER` | Catat satu pembayaran per pesanan dengan `amount` sama dengan total (`FR-PAY-01`); pembayaran kedua ditolak `409`. Untuk `CASH`, `cashReceived` wajib diisi dan tidak boleh kurang dari total (`FR-PAY-02`); respons memuat `change` dan `payment.paidAt` untuk struk cetak (`FR-PAY-07`). |
+| `GET, POST /api/categories` | Baca: semua pengguna login. Tulis: `OWNER` | Kategori menu (`FR-MENU-03`); hanya terdaftar bila `kategoriMenu` aktif, selain itu `404`. Menu dapat diberi `categoryId`. |
+| `GET /api/kitchen/orders` | Semua staf | Antrean layar dapur: pesanan `NEW` dari yang paling lama beserta item & penanda (`FR-KDS-01`); `404` bila `layarDapur` nonaktif. Tandai Disajikan lewat `POST /api/orders/{id}/status` (`FR-KDS-02`). |
 | `GET/POST /api/users` | `OWNER` | Daftar dan buat akun staf (`FR-USR-01`). |
 | `PATCH /api/users/{id}` | `OWNER` | Ubah nama/email/peran/kata sandi atau nonaktifkan akun (`active: false`). |
 
