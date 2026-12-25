@@ -1,4 +1,4 @@
-import request from "supertest";
+﻿import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { FakePrisma, akunDummy, buatKontekst } from "./helpers.js";
@@ -109,21 +109,17 @@ describe("FR-KDS-01/02, FR-ORD-03, FR-ORD-05: layar dapur dan siklus status pesa
         channel: "TAKEAWAY",
         nomorTelepon: "08123456789",
         customerName: "08123456789",
-        items: [{ menuItemId: 1, quantity: 1 }]
+        items: [{ menuItemId: 1, quantity: 1 }],
+        // FR-PAY-05: varian dapur memakai Bayar di Awal sehingga pembayaran disertakan.
+        payment: { method: "CASH", cashReceived: 20000 }
       });
     expect(pesanan.status).toBe(201);
+    expect(pesanan.body.order.payments).toHaveLength(1);
     const id = pesanan.body.order.id as number;
 
     const awal = await request(app).get("/api/kitchen/orders").set("Cookie", cookieDapur);
     expect(awal.status).toBe(200);
     expect(awal.body.orders).toHaveLength(1);
-
-    // Varian dapur memakai Bayar di Awal, jadi pesanan perlu dilunasi sebelum Disajikan.
-    const bayar = await request(app)
-      .post(`/api/orders/${id}/payments`)
-      .set("Cookie", cookieKasir)
-      .send({ method: "CASH", amount: 15000, cashReceived: 15000 });
-    expect(bayar.status).toBe(201);
 
     const disajikan = await request(app)
       .post(`/api/orders/${id}/status`)
@@ -143,11 +139,11 @@ describe("FR-KDS-01/02, FR-ORD-03, FR-ORD-05: layar dapur dan siklus status pesa
     expect(daftar.body.orders[0].customerName).toBe("08123456789");
   });
 
-  it("FR-KDS-01 & FR-CFG-2: produk tanpa Layar Dapur mengembalikan 404", async () => {
+  it("FR-KDS-01 & FR-CFG-02: produk tanpa Layar Dapur mengembalikan 404", async () => {
     const app = createApp(buatKontekst(fake, "mini.json"));
     const cookiePemilik = await masuk(app, "pemilik@notawarung.test");
 
-    // Endpoint fitur yang tidak aktif tidak didaftarkan sama sekali (FR-CFG-2).
+    // Endpoint fitur yang tidak aktif tidak didaftarkan sama sekali (FR-CFG-02).
     expect((await request(app).get("/api/kitchen/orders")).status).toBe(404);
     expect((await request(app).get("/api/kitchen/orders").set("Cookie", cookiePemilik)).status).toBe(
       404

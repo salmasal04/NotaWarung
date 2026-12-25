@@ -1,15 +1,20 @@
 flowchart LR
-    DEV["Anggota kelompok<br/>git push"] --> GH["Repositori GitHub<br/>satu basis kode"]
-    GH -->|"setiap push dan PR"| CI["GitHub Actions<br/>uji untuk tiga konfigurasi"]
+    DEV["Anggota kelompok<br/>git push"] --> GH["GitHub<br/>salmasal04/NotaWarung"]
+    GH -->|"push & PR"| CI["GitHub Actions CI<br/>build server+client, test 3 konfigurasi,<br/>coverage baris >= 60%"]
     GH -->|"auto-deploy cabang main"| R1
     GH -->|"auto-deploy cabang main"| R2
 
+    subgraph Local["Pengembangan lokal"]
+        DC["docker compose up<br/>db + migrasi + server + client"]
+        DC --> DB0[("PostgreSQL 16<br/>volume lokal")]
+    end
+
     subgraph Cloud["Layanan cloud"]
-        subgraph P1["Produk NotaWarung Mini"]
-            R1["Render Web Service<br/>PRODUCT_CONFIG=mini"] --> N1[("Neon PostgreSQL<br/>proyek terpisah")]
+        subgraph P1["Produk Mini"]
+            R1["Render Web Service<br/>Dockerfile server/<br/>PRODUCT_CONFIG=mini.json<br/>(UI+API satu origin)"] --> N1[("Neon PostgreSQL<br/>proyek terpisah")]
         end
-        subgraph P2["Produk NotaWarung Lengkap"]
-            R2["Render Web Service<br/>PRODUCT_CONFIG=lengkap"] --> N2[("Neon PostgreSQL<br/>proyek terpisah")]
+        subgraph P2["Produk Lengkap"]
+            R2["Render Web Service<br/>Dockerfile server/<br/>PRODUCT_CONFIG=lengkap.json<br/>(UI+API satu origin)"] --> N2[("Neon PostgreSQL<br/>proyek terpisah")]
         end
     end
 

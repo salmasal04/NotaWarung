@@ -306,6 +306,21 @@ export class FakePrisma {
         const info = (data.deliveryInfo as { create: Omit<DataDeliveryInfo, "id" | "orderId"> }).create;
         order.deliveryInfo = { ...info, id: 1, orderId: id };
       }
+      if (data.payments && typeof data.payments === "object" && "create" in data.payments) {
+        const bayar = (
+          data.payments as {
+            create: Omit<DataPembayaran, "id" | "orderId" | "paidAt"> & { paidAt?: Date };
+          }
+        ).create;
+        const payment: DataPembayaran = {
+          ...bayar,
+          id: this.payments.reduce((maks, p) => Math.max(maks, p.id), 0) + 1,
+          orderId: id,
+          paidAt: bayar.paidAt ?? new Date()
+        };
+        this.payments.push(payment);
+        order.payments.push(payment);
+      }
       this.orders.push(order);
       return this.denganRelasi(order);
     },

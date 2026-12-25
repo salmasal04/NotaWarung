@@ -1,36 +1,37 @@
 flowchart LR
     subgraph Klien["Browser staf (laptop atau ponsel)"]
-        UI["Frontend React<br/>layar tampil sesuai GET /api/config"]
+        UI["Frontend React + Vite<br/>layar tampil sesuai GET /api/config"]
     end
 
     BERKAS[("config/products/*.json<br/>satu berkas per produk")]
 
-    subgraph Server["Satu layanan web: Node.js + Express"]
+    subgraph Server["Satu layanan web: Node.js 22 + Express + TypeScript"]
         direction TB
-        KONF["Pemuat konfigurasi<br/>dan validator batasan"]
-        API["Lapisan API<br/>/api/..."]
+        KONF["loadConfig.ts<br/>validasi Zod + batasan C1/C2"]
+        API["Router Express<br/>/api/... + cookie sesi"]
         subgraph Inti["Modul inti (selalu aktif)"]
             direction LR
-            M1["Autentikasi"]
-            M2["Menu"]
-            M3["Pesanan"]
-            M4["Pembayaran tunai"]
-            M5["Rekap harian"]
+            M1["auth"]
+            M2["menu"]
+            M3["orders"]
+            M4["payments"]
+            M5["reports<br/>(rekap harian)"]
+            M6["users"]
         end
-        subgraph Opsi["Modul fitur variabel (aktif jika dipilih)"]
+        subgraph Opsi["Fitur opsional (hanya didaftarkan jika aktif)"]
             direction LR
-            O1["Kategori menu"]
-            O2["Layar dapur"]
-            O3["Ekspor CSV"]
+            O1["features/kategori-menu"]
+            O2["features/layar-dapur"]
+            O3["features/ekspor-csv"]
         end
-        AKSES["Akses data (pg + SQL)"]
+        AKSES["Prisma Client<br/>(@prisma/adapter-pg)<br/>satu-satunya pintu data"]
     end
 
     DB[("PostgreSQL")]
 
-    UI -->|"HTTPS, JSON"| API
+    UI -->|"HTTPS, JSON, cookie httpOnly"| API
     BERKAS -->|"dibaca saat start"| KONF
-    KONF -->|"mendaftarkan modul<br/>dan memberi flag fitur"| API
+    KONF -->|"ctx.fitur + validasi"| API
     API --> Inti
     API --> Opsi
     Inti --> AKSES

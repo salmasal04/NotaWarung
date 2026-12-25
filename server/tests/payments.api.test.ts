@@ -1,4 +1,4 @@
-import request from "supertest";
+﻿import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { FakePrisma, akunDummy, buatKontekst } from "./helpers.js";
@@ -96,7 +96,7 @@ describe("FR-PAY-01, FR-PAY-02, FR-PAY-07: validasi pembayaran dan rincian cetak
     expect(fake.payments.filter((p) => p.orderId === id)).toHaveLength(1);
   });
 
-  it("FR-PAY-01 & FR-CFG-2: metode bayar nonaktif ditolak 404", async () => {
+  it("FR-PAY-01 & FR-CFG-02: metode bayar nonaktif ditolak 404", async () => {
     const app = createApp(buatKontekst(fake, "mini.json"));
     const cookieKasir = await masuk(app, "kasir@notawarung.test");
     const id = await buatPesanan(app, cookieKasir);

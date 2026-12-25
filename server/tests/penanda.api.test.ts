@@ -85,11 +85,14 @@ describe("FR-ORD-06/07/08: penanda pesanan dan pelanggan", () => {
       .send({
         channel: "TAKEAWAY",
         nomorTelepon: "08123456789",
-        items: [{ menuItemId: 1, quantity: 1 }]
+        items: [{ menuItemId: 1, quantity: 1 }],
+        // FR-PAY-05: produk Dapur memakai Bayar di Awal, pembayaran ikut saat membuat pesanan.
+        payment: { method: "QRIS" }
       });
     expect(dapurTelepon.status).toBe(201);
     expect(dapurTelepon.body.order.nomorTelepon).toBe("08123456789");
     expect(dapurTelepon.body.order.nomorMeja).toBeNull();
+    expect(dapurTelepon.body.order.payments).toHaveLength(1);
 
     // Lengkap: salah satu dari nomor meja atau nomor telepon.
     const appLengkap = createApp(buatKontekst(fake, "lengkap.json"));

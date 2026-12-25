@@ -348,6 +348,11 @@ export async function buatOrder(masukan: {
   nomorMeja?: string;
   nomorTelepon?: string;
   items: { menuItemId: number; quantity: number }[];
+  payment?: {
+    method: "CASH" | "QRIS" | "BANK_TRANSFER";
+    cashReceived?: number;
+    senderName?: string;
+  };
 }): Promise<OrderApi> {
   const res = await fetch(urlApi("/api/orders"), {
     ...DASAR_FETCH,
@@ -388,7 +393,7 @@ export async function catatPembayaran(
 
 export async function ambilLaporan(dari: string, sampai: string): Promise<LaporanPenjualan> {
   const query = new URLSearchParams({ from: dari, to: sampai });
-  const res = await fetch(urlApi(`/api/reports/sales?${query.toString()}`), DASAR_FETCH);
+  const res = await fetch(urlApi(`/api/reports/daily?${query.toString()}`), DASAR_FETCH);
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { message?: string };
     throw new Error(data.message ?? "Gagal memuat laporan penjualan");

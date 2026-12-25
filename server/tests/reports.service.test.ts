@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+﻿import { beforeEach, describe, expect, it } from "vitest";
 import { RentangLaporanSchema } from "../src/core/reports/reports.schema.js";
-import { eksporPesananCsv, laporanPenjualan } from "../src/core/reports/reports.service.js";
+import { laporanPenjualan } from "../src/core/reports/reports.service.js";
+import { eksporPesananCsv } from "../src/features/ekspor-csv/ekspor.service.js";
 import {
   FakePrisma,
   buatKontekst,
@@ -8,7 +9,7 @@ import {
   type DataPesanan
 } from "./helpers.js";
 
-// FR-REP-1, FR-REP-2, FR-REP-3 — aturan agregasi & ekspor hanya di service.
+// FR-REP-01, FR-REP-02, FR-REP-03 â€” aturan agregasi & ekspor hanya di service.
 describe("FR-REP / laporanPenjualan & eksporPesananCsv", () => {
   let fake: FakePrisma;
   let ctx: ReturnType<typeof buatKontekst>;
@@ -122,7 +123,7 @@ describe("FR-REP / laporanPenjualan & eksporPesananCsv", () => {
     ctx = buatKontekst(fake);
   });
 
-  it("FR-REP-1: mengagregasi pesanan non-CANCELLED, pendapatan dari Payment.amount, per metode, per kanal, dan 3 item terlaris", async () => {
+  it("FR-REP-01: mengagregasi pesanan non-CANCELLED, pendapatan dari Payment.amount, per metode, per kanal, dan item terlaris", async () => {
     const laporan = await laporanPenjualan(ctx, {
       from: "2026-12-24",
       to: "2026-12-25"
@@ -140,14 +141,50 @@ describe("FR-REP / laporanPenjualan & eksporPesananCsv", () => {
       { kanal: "TAKEAWAY", pendapatan: 33000 },
       { kanal: "DELIVERY", pendapatan: 6000 }
     ]);
+    expect(laporan.itemTerlaris).toHaveLength(4);
     expect(laporan.itemTerlaris).toEqual([
       { menuItemId: 1, nama: "Nasi Goreng Kampung", jumlah: 2, subtotal: 30000 },
       { menuItemId: 4, nama: "Es Teh Manis", jumlah: 2, subtotal: 10000 },
-      { menuItemId: 3, nama: "Ayam Penyet Sambal", jumlah: 1, subtotal: 20000 }
+      { menuItemId: 3, nama: "Ayam Penyet Sambal", jumlah: 1, subtotal: 20000 },
+      { menuItemId: 2, nama: "Mie Goreng Warung", jumlah: 1, subtotal: 13000 }
     ]);
   });
 
-  it("FR-REP-2: membatasi hasil pada rentang tanggal Asia/Jakarta yang diminta", async () => {
+  it("FR-REP-01: membatasi daftar item terlaris menjadi lima menu", async () => {
+    fake.menuItems = Array.from({ length: 7 }, (_, i) => ({
+      id: i + 1,
+      name: `Menu ${i + 1}`,
+      price: 10000
+    }));
+    fake.orders = [
+      {
+        id: 1,
+        code: "A-001",
+        orderDate: "2026-12-25",
+        channel: "DINE_IN",
+        status: "COMPLETED",
+        total: 210000,
+        createdAt: waktuJakarta("2026-12-25", "12:00:00"),
+        updatedAt: waktuJakarta("2026-12-25", "12:00:00"),
+        items: fake.menuItems.map((m, idx) => ({
+          id: idx + 1,
+          orderId: 1,
+          menuItemId: m.id,
+          quantity: 7 - idx,
+          unitPrice: m.price
+        })),
+        payments: []
+      }
+    ];
+    fake.payments = [];
+
+    const laporan = await laporanPenjualan(ctx, { from: "2026-12-25", to: "2026-12-25" });
+
+    expect(laporan.itemTerlaris).toHaveLength(5);
+    expect(laporan.itemTerlaris.map((item) => item.menuItemId)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("FR-REP-02: membatasi hasil pada rentang tanggal Asia/Jakarta yang diminta", async () => {
     const laporan = await laporanPenjualan(ctx, {
       from: "2026-12-25",
       to: "2026-12-25"
@@ -160,7 +197,7 @@ describe("FR-REP / laporanPenjualan & eksporPesananCsv", () => {
     expect(laporan.pendapatanPerKanal.find((k) => k.kanal === "DINE_IN")?.pendapatan).toBe(0);
   });
 
-  it("FR-REP-2: skema menerima tanggal valid, menolak format salah & from > to", () => {
+  it("FR-REP-02: skema menerima tanggal valid, menolak format salah & from > to", () => {
     expect(RentangLaporanSchema.parse({ from: "2026-12-24", to: "2026-12-25" })).toEqual({
       from: "2026-12-24",
       to: "2026-12-25"
@@ -169,7 +206,7 @@ describe("FR-REP / laporanPenjualan & eksporPesananCsv", () => {
     expect(() => RentangLaporanSchema.parse({ from: "2026-12-26", to: "2026-12-25" })).toThrow();
   });
 
-  it("FR-REP-3: CSV satu baris per item pesanan non-CANCELLED dengan escaping benar", async () => {
+  it("FR-REP-03: CSV satu baris per item pesanan non-CANCELLED dengan escaping benar", async () => {
     fake.menuItems.push({ id: 5, name: 'Es "Teh", Manis', price: 5000 });
     fake.orders[2].items.push({
       id: 7,

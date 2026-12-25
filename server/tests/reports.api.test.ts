@@ -1,4 +1,4 @@
-import request from "supertest";
+﻿import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import {
@@ -11,7 +11,7 @@ import {
 
 const SANDI = "Sandi123!";
 
-describe("FR-REP / API laporan (FR-USR-2, FR-CFG-2)", () => {
+describe("FR-REP / API laporan (FR-USR-02, FR-CFG-02)", () => {
   let fake: FakePrisma;
 
   beforeEach(() => {
@@ -74,7 +74,7 @@ describe("FR-REP / API laporan (FR-USR-2, FR-CFG-2)", () => {
     return cookie.split(";")[0];
   }
 
-  it("FR-REP-1 & FR-USR-2: OWNER mendapat 200 dengan rekap, tanpa sesi 401, CASHIER 403", async () => {
+  it("FR-REP-01 & FR-USR-02: OWNER mendapat 200 dengan rekap, tanpa sesi 401, CASHIER 403", async () => {
     const app = createApp(buatKontekst(fake));
     const cookiePemilik = await cookieUntuk("pemilik@notawarung.test");
     const cookieKasir = await cookieUntuk("kasir@notawarung.test");
@@ -87,7 +87,7 @@ describe("FR-REP / API laporan (FR-USR-2, FR-CFG-2)", () => {
     expect(kasir.status).toBe(403);
 
     const pemilik = await request(app)
-      .get(`/api/reports/sales${query}`)
+      .get(`/api/reports/daily${query}`)
       .set("Cookie", cookiePemilik);
     expect(pemilik.status).toBe(200);
     expect(pemilik.body).toMatchObject({
@@ -100,9 +100,16 @@ describe("FR-REP / API laporan (FR-USR-2, FR-CFG-2)", () => {
       { menuItemId: 1, nama: "Nasi Goreng Kampung", jumlah: 2, subtotal: 30000 },
       { menuItemId: 4, nama: "Es Teh Manis", jumlah: 1, subtotal: 5000 }
     ]);
+
+    // Alias kompatibel /api/reports/sales mengembalikan data yang sama.
+    const alias = await request(app)
+      .get(`/api/reports/sales${query}`)
+      .set("Cookie", cookiePemilik);
+    expect(alias.status).toBe(200);
+    expect(alias.body).toEqual(pemilik.body);
   });
 
-  it("FR-REP-1 & FR-REP-2: laporan tersedia di ketiga varian produk & menolak rentang tidak valid", async () => {
+  it("FR-REP-01 & FR-REP-02: laporan tersedia di ketiga varian produk & menolak rentang tidak valid", async () => {
     const cookiePemilik = await cookieUntuk("pemilik@notawarung.test");
     for (const varian of ["mini.json", "dapur.json", "lengkap.json"]) {
       const app = createApp(buatKontekst(fake, varian));
@@ -120,7 +127,7 @@ describe("FR-REP / API laporan (FR-USR-2, FR-CFG-2)", () => {
     expect(salah.status).toBe(400);
   });
 
-  it("FR-REP-3 & FR-CFG-2: CSV 200 di lengkap.json, 404 di mini.json & dapur.json; peran tetap dijaga", async () => {
+  it("FR-REP-03 & FR-CFG-02: CSV 200 di lengkap.json, 404 di mini.json & dapur.json; peran tetap dijaga", async () => {
     const cookiePemilik = await cookieUntuk("pemilik@notawarung.test");
     const cookieKasir = await cookieUntuk("kasir@notawarung.test");
     const query = "/api/reports/orders.csv?from=2026-12-25&to=2026-12-25";

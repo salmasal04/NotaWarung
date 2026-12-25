@@ -19,12 +19,24 @@ export type ProductConfig = z.infer<typeof ProductConfigSchema>;
 
 export function loadProductConfig(): ProductConfig {
   const configFile = process.env.PRODUCT_CONFIG || "mini.json";
-  const resolvedPath = path.isAbsolute(configFile)
-    ? configFile
-    : path.resolve(process.cwd(), "..", "config", "products", configFile);
+  // Terima nama berkas ("mini.json"), path relatif ("config/products/mini.json" / "products/mini.json"),
+  // atau path absolut. CWD bisa berada di server/ (dev) atau root repo/container (produksi).
+  const kandidat = path.isAbsolute(configFile)
+    ? [configFile]
+    : Array.from(
+        new Set([
+          path.resolve(process.cwd(), configFile),
+          path.resolve(process.cwd(), "..", configFile),
+          path.resolve(process.cwd(), "config", "products", configFile),
+          path.resolve(process.cwd(), "..", "config", "products", configFile),
+          path.resolve("/app", configFile),
+          path.resolve("/app", "config", "products", configFile)
+        ])
+      );
+  const resolvedPath = kandidat.find((p) => fs.existsSync(p));
 
-  if (!fs.existsSync(resolvedPath)) {
-    throw new Error(`Berkas konfigurasi produk tidak ditemukan: ${resolvedPath}`);
+  if (!resolvedPath) {
+    throw new Error(`Berkas konfigurasi produk tidak ditemukan: ${configFile}`);
   }
 
   const raw = fs.readFileSync(resolvedPath, "utf-8");

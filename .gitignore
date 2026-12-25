@@ -11,6 +11,7 @@ client/dist/
 # Log & berkas sistem
 *.log
 .DS_Store
+server/coverage/
 
 server/node_modules/
 node_modules/

@@ -20,11 +20,17 @@ export interface BatasanFitur {
 
 export const BATASAN_ANTARFITUR: BatasanFitur[] = [
   {
-    // Padanan C3 (SRS): Bayar di Akhir membutuhkan Makan di Tempat.
-    id: "C3",
-    deskripsi: "waktuBayar DI_AKHIR membutuhkan penandaPesanan NOMOR_MEJA",
+    // SRS 4.2 C1: Bayar di Akhir membutuhkan Nomor Meja.
+    id: "C1",
+    deskripsi: "Bayar di Akhir membutuhkan Nomor Meja",
     berlaku: (fitur) =>
       fitur.waktuBayar !== "DI_AKHIR" || fitur.penandaPesanan.includes("NOMOR_MEJA")
+  },
+  {
+    // SRS 4.2 C2: Layar Dapur membutuhkan penanda pesanan (Nomor Meja atau Nomor Telepon).
+    id: "C2",
+    deskripsi: "Layar Dapur membutuhkan Nomor Meja atau Nomor Telepon",
+    berlaku: (fitur) => !fitur.layarDapur || fitur.penandaPesanan.length > 0
   }
 ];
 

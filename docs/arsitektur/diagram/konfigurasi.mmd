@@ -1,11 +1,13 @@
 flowchart TD
-    A["Server dijalankan<br/>PRODUCT_CONFIG=config/products/xxx.json"] --> B["Baca dan urai berkas JSON"]
-    B --> C{"Bentuk berkas<br/>sesuai skema?"}
+    M["Layanan migrasi / langkah deploy:<br/>npm run db:migrate && npm run db:seed"] --> DB[("PostgreSQL")]
+    A["Server dijalankan<br/>PRODUCT_CONFIG=mini.json (atau path/absolut)"] --> B["Cari berkas di config/products/<br/>lalu baca JSON"]
+    B --> C{"Bentuk sesuai skema Zod?"}
     C -->|"tidak"| X1["Berhenti dengan pesan galat"]
-    C -->|"ya"| D{"Semua batasan<br/>fitur terpenuhi?"}
+    C -->|"ya"| D{"Batasan C1 & C2 terpenuhi?"}
     D -->|"tidak"| X2["Berhenti dan sebut<br/>batasan yang dilanggar"]
-    D -->|"ya"| E["Jalankan migrasi basis data"]
-    E --> F["Daftarkan modul inti"]
-    F --> G["Daftarkan modul opsional<br/>yang dipilih saja"]
-    G --> H["Siapkan GET /api/config<br/>untuk frontend"]
-    H --> I["Server siap<br/>fitur lain menjawab 404"]
+    D -->|"ya"| E["Buat AppContext<br/>produk, fitur, prisma, sessionSecret"]
+    E --> F["Daftarkan router inti"]
+    F --> G["Daftarkan router opsional<br/>hanya jika fiturnya aktif"]
+    G --> H["Sajikan GET /api/config<br/>dan frontend client/dist bila ada"]
+    H --> I["Server siap; endpoint fitur<br/>nonaktif tidak terdaftar (404)"]
+    I -.->|"query runtime"| DB

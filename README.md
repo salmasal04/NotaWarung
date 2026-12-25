@@ -1,114 +1,187 @@
-NotaWarung (Software Product Line)
+# NotaWarung
 
-NotaWarung adalah lini produk perangkat lunak untuk mencatat pesanan dan pembayaran di warung makan sederhana. Proyek ini memakai **satu basis kode dan satu repositori**; variasi produk dibedakan lewat berkas konfigurasi JSON di `config/products/` serta variabel lingkungan `PRODUCT_CONFIG`.
+NotaWarung adalah **software product line (SPL)** untuk mencatat pesanan dan pembayaran di warung makan sederhana. Satu basis kode dan satu repositori menghasilkan beberapa produk; perbedaan fitur diatur lewat berkas JSON di `config/products/` dan variabel lingkungan `PRODUCT_CONFIG`.
 
-## Dokumen Acuan
-- SRS: `docs/SRS.pdf` *(acuan utama; jangan diubah tanpa persetujuan tim)*
-- Arsitektur & diagram: `docs/arsitektur/arsitektur.md` dan `docs/arsitektur/diagram/`
-- Catatan penyelarasan SRS vs README/AGENTS: `docs/planning/catatan-ketidaksesuaian.md`
-- Aturan kerja AI (OpenCode): `AGENTS.md`
+## Anggota Kelompok
 
-## Struktur Repositori
-- `config/products/` — Konfigurasi produk (`mini.json`, `dapur.json`, `lengkap.json`)
-- `server/prisma/` — Skema tunggal PostgreSQL, migrasi, dan seed (`seed.ts`)
-- `server/src/config/` — Pemuat konfigurasi Zod, batasan antarfitur, zona waktu Asia/Jakarta, konteks aplikasi
-- `server/src/core/` — Modul inti aktif di semua varian: `auth`, `menu`, `orders`, `payments`, `reports`
-- `server/src/features/` — Fitur opsional (didaftarkan hanya bila aktif)
-- `server/tests/` — Uji otomatis Vitest + Supertest (bertanda ID kebutuhan)
-- `client/src/` — Frontend React + Vite + TypeScript (disajikan lewat server Express yang sama)
-- `docs/`, `docker-compose.yml`, `.github/workflows/ci.yml` — Dokumentasi, kemasan lokal, dan CI
+| Nama | NIM |
+|---|---|
+| Muhammad Rizqi Insani | 10223062 |
+| Anita Dewi Permani | 10223057 |
+| Salma Salsabila | 10223084 |
 
-## Variasi Produk
-- Mini (`mini.json`) — Kanal makan di tempat, tunai, bayar di akhir; **tanpa ekspor CSV**
-- Dapur (`dapur.json`) — Kanal bawa pulang, tunai/QRIS, bayar di awal, layar dapur; **tanpa ekspor CSV**
-- Lengkap (`lengkap.json`) — Semua kanal & metode bayar, layar dapur, **ekspor CSV aktif**
+## Daftar Isi Dokumentasi (`docs/`)
 
-Rekap penjualan (`FR-REP-1`, `FR-REP-2`) adalah **modul inti**: aktif di ketiga varian dan hanya dapat diakses peran `OWNER` (Pemilik).
+- `docs/SRS.pdf` — SRS final (PDF); sumber Markdown ada di `docs/SRS_NotaWarung.md.txt`
+- `docs/diagram-srs/` — diagram model domain dan model fitur (SVG)
+- `docs/arsitektur/arsitektur.md` — arsitektur, teknologi, penerapan variabilitas, dan deployment
+- `docs/arsitektur/diagram/` — diagram komponen, konfigurasi, data, dan deployment (`*.mmd` + `*.png`)
+- `docs/planning/` — rencana iterasi, pembagian tugas, progres, riwayat kontribusi, dan catatan ketidaksesuaian
+- `docs/api/README.md` — dokumentasi REST API (kontrak, peran, contoh, galat)
+- `docs/api/modul.md` — peta modul server ke kebutuhan dan endpoint
+- `docs/penggunaan-ai/README.md` — proses penggunaan AI, prompt utama, verifikasi, dan refleksi
+- `docs/SRS_NotaWarung.pdf` — arsip berkas PDF SRS lama (tidak diubah)
 
-## Menjalankan Proyek
-1. Salin `server/.env.example` ke `server/.env` lalu isi `DATABASE_URL` (PostgreSQL lokal/Neon) dan `SESSION_SECRET` (teks acak ≥ 16 karakter). **Jangan commit `.env`.**
-2. Dari folder `server/`:
-   - `npm ci`
-   - `npm run db:migrate` (menerapkan seluruh migrasi di `prisma/migrations/`, termasuk migrasi penanda pesanan)
-   - `npm run db:seed` (akun demo, menu, meja, dan data pesanan contoh)
-   - `npm run dev` dengan `PRODUCT_CONFIG=mini.json` (atau `dapur.json` / `lengkap.json`)
-3. Dari folder `client/`: `npm ci && npm run dev`
-4. Uji otomatis: dari folder `server/`, jalankan `npm test`; build: `npm run build`.
-5. Variabel lingkungan utama: `PRODUCT_CONFIG`, `DATABASE_URL`, `SESSION_SECRET`, `PORT`.
+## Produk dan Konfigurasi
 
-## Verifikasi Cepat Login & Rekap
+| Produk | Berkas konfigurasi | Fitur utama | Link live |
+|---|---|---|---|
+| NotaWarung Mini | `mini.json` | Makan di tempat, nomor meja, tunai, bayar di akhir, tanpa kategori/layar dapur/CSV | *(menunggu URL deployment — diisi setelah layanan publik tersedia)* |
+| NotaWarung Dapur | `dapur.json` | Kategori menu, nomor telepon, layar dapur, tunai + QRIS, bayar di awal, tanpa CSV | *(menunggu URL deployment — diisi setelah layanan publik tersedia)* |
+| NotaWarung Lengkap | `lengkap.json` | Semua kanal & metode bayar, kategori, nomor meja + telepon, layar dapur, bayar di akhir, ekspor CSV | *(menunggu URL deployment — diisi setelah layanan publik tersedia)* |
 
-Jika login gagal, jalankan pemeriksaan berikut dari folder `server/` (ganti `https://localhost:3000` dengan URL HTTPS Anda):
+> Minimal dua produk wajib di-deploy publik (Mini dan Lengkap). Link live setiap produk yang tersedia juga dicantumkan di bagian **About** repositori GitHub. Lihat `docs/planning/progres.md` untuk status terbaru.
+
+## Akun Demo (dari `npm run db:seed`)
+
+| Peran | Email | Kata sandi | Hak akses utama |
+|---|---|---|---|
+| Pemilik (`OWNER`) | `pemilik@notawarung.test` | `Pemilik123!` | Semua akses staf + kelola kategori/menu penuh, akun staf, rekap penjualan, ekspor CSV |
+| Kasir (`CASHIER`) | `kasir@notawarung.test` | `Kasir123!` | Buat/ubah pesanan, catat pembayaran, tandai menu habis/tersedia, lihat layar dapur |
+| Dapur (`KITCHEN`) | `dapur@notawarung.test` | `Dapur123!` | Lihat daftar pesanan & layar dapur, majukan status pesanan, tandai menu habis/tersedia |
+
+Akun demo hanya untuk pengembangan dan penilaian; ganti atau nonaktifkan sebelum dipakai produksi. Peran `OWNER` mewarisi seluruh izin `CASHIER` dan `KITCHEN`.
+
+## Menjalankan Secara Lokal
+
+### Opsi A — Docker Compose (disarankan)
+
+1. Salin `server/.env.example` menjadi `server/.env`, lalu isi `SESSION_SECRET` (minimal 16 karakter) dan `PRODUCT_CONFIG` (mis. `lengkap.json`). `DATABASE_URL` untuk Compose diisi otomatis oleh `docker-compose.yml`.
+2. Jalankan:
 
 ```bash
-# 1. Pastikan variabel lingkungan ada (jangan commit .env)
-npm run db:migrate        # menerapkan migrasi pertama ke DATABASE_URL
-npm run db:seed           # membuat akun demo & data contoh bila DB masih kosong
+docker compose up --build
+```
 
-# 2. Cek respons asli login (harus 200 + Set-Cookie HttpOnly)
-curl -i -k -X POST https://localhost:3000/api/auth/login \
+3. Buka `http://localhost:5173` (frontend) atau `http://localhost:3000` (API). Layanan `migrasi` menjalankan migrasi dan seed otomatis sebelum server aktif.
+4. Hentikan dengan `Ctrl+C`; untuk membersihkan volume basis data lokal: `docker compose down -v`.
+
+### Opsi B — Manual (Node.js 22 LTS + PostgreSQL)
+
+1. Siapkan basis data PostgreSQL lalu salin `server/.env.example` ke `server/.env`; isi `DATABASE_URL`, `SESSION_SECRET` (acak, minimal 16 karakter), dan `PRODUCT_CONFIG`.
+2. Dari folder `server/`:
+
+```bash
+npm ci
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+3. Dari folder `client/`: `npm ci && npm run dev`, lalu buka `http://localhost:5173` (Vite mem-proxy `/api` ke `http://localhost:3000`).
+4. Build produksi: `npm run build` di `server/` dan `client/`. Server Express dapat menyajikan `client/dist` sehingga UI dan API berbagi satu origin.
+
+## Mengganti Konfigurasi Produk
+
+Variabel `PRODUCT_CONFIG` menerima nama berkas (dicari di `config/products/`), path relatif (mis. `config/products/dapur.json`), atau path absolut.
+
+```bash
+# PowerShell
+$env:PRODUCT_CONFIG="mini.json"   # atau dapur.json / lengkap.json
+npm run dev --prefix server
+```
+
+```bash
+# bash
+PRODUCT_CONFIG=config/products/lengkap.json npm run dev --prefix server
+```
+
+Berkas konfigurasi divalidasi dengan Zod dan aturan batasan lintas-fitur saat startup. Contoh aturan:
+
+- **C1** — Bayar di Akhir (`DI_AKHIR`) membutuhkan Nomor Meja.
+- **C2** — Layar Dapur membutuhkan penanda (Nomor Meja atau Nomor Telepon).
+
+Jika dilanggar, server berhenti dan menyebut ID batasan tersebut. Format berkas:
+
+```json
+{
+  "produk": "NotaWarung Dapur",
+  "fitur": {
+    "kategoriMenu": true,
+    "penandaPesanan": ["NOMOR_TELEPON"],
+    "layarDapur": true,
+    "metodeBayar": ["TUNAI", "QRIS"],
+    "waktuBayar": "DI_AWAL",
+    "eksporCsv": false
+  }
+}
+```
+
+## Pengujian dan CI
+
+```bash
+cd server
+npm test               # 44 uji otomatis (Vitest + Supertest)
+npm run test:coverage  # ambang cakupan baris minimal 60% ditegakkan vitest.config.ts
+```
+
+- Pengujian memakai Prisma palsu (`FakePrisma`) untuk uji API sehingga tidak butuh basis data eksternal.
+- GitHub Actions (`.github/workflows/ci.yml`) menjalankan build, uji, dan coverage untuk ketiga konfigurasi (`mini.json`, `dapur.json`, `lengkap.json`), serta type-check dan build frontend.
+- Setiap kebutuhan `Must` memiliki minimal satu uji otomatis bertanda ID kebutuhan (mis. `FR-PAY-05`, `FR-ORD-01`, `FR-CFG-02`).
+
+## Ringkasan API
+
+Semua endpoint (kecuali `POST /api/auth/login` dan `GET /api/config`) membutuhkan cookie sesi `httpOnly` `nw_session` (berlaku 12 jam). Bentuk galat seragam: `{ "error": "KODE", "message": "Pesan" }`. Endpoint fitur yang tidak aktif tidak didaftarkan dan menjawab `404`.
+
+| Metode & path | Peran | Ringkasan |
+|---|---|---|
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Publik / sesi | Autentikasi dan sesi |
+| `GET /api/config` | Publik | Nama produk dan fitur aktif |
+| `GET/POST /api/menu`, `PATCH/DELETE /api/menu/{id}` | Baca: semua login; tulis: `OWNER` (staf lain hanya `soldOut`) | Kelola menu; alias lama `/api/menu-items` |
+| `GET/POST /api/categories` | Baca: semua login; tulis: `OWNER` | Kategori menu (hanya jika `kategoriMenu` aktif) |
+| `GET/POST /api/orders`, `PATCH /api/orders/{id}` | Lihat: semua staf; buat/ubah: `CASHIER`/`OWNER` | Pesanan; `POST` menerima `payment` wajib pada produk Bayar di Awal |
+| `POST /api/orders/{id}/status` | Semua staf | Majukan status `NEW → PREPARING → READY → COMPLETED` atau batal dari `NEW` |
+| `POST /api/orders/{id}/payments` | `CASHIER`, `OWNER` | Catat satu pembayaran untuk produk Bayar di Akhir |
+| `GET /api/kitchen/orders` | Semua staf | Antrean layar dapur (hanya jika `layarDapur` aktif) |
+| `GET /api/reports/daily?from=&to=` | `OWNER` | Rekap penjualan harian (alias kompatibel: `/api/reports/sales`), 5 menu terlaris |
+| `GET /api/reports/orders.csv?from=&to=` | `OWNER` | Ekspor CSV (hanya jika `eksporCsv` aktif) |
+| `GET/POST /api/users`, `PATCH /api/users/{id}` | `OWNER` | Kelola akun staf |
+
+Contoh cepat login dan rekap (ganti `<cookie>` dari header `Set-Cookie`):
+
+```bash
+curl -i -c cookie.txt -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"pemilik@notawarung.test","password":"Pemilik123!"}'
 
-# 3. Pakai cookie dari header Set-Cookie di atas untuk cek sesi & laporan
-curl -i -k -b "nw_session=<nilai cookie>" https://localhost:3000/api/auth/me
-curl -i -k -b "nw_session=<nilai cookie>" "https://localhost:3000/api/reports/sales?from=2026-12-25&to=2026-12-25"
+curl -i -b cookie.txt "http://localhost:3000/api/reports/daily?from=2026-12-25&to=2026-12-25"
 ```
 
-Arti respons:
-- `401 AUTH_INVALID` pada `/api/auth/login` → akun belum ada / kata sandi salah: jalankan `npm run db:seed` pada database yang sama dengan `DATABASE_URL` aktif.
-- `500 INTERNAL_ERROR` → lihat log server (mis. koneksi `DATABASE_URL` gagal, tabel belum dimigrasi, atau `SESSION_SECRET` < 16 karakter); pesan kesalahan sudah disensor dari kredensial.
-- Login `200` tetapi `/api/auth/me` atau rekap `401` → cookie tidak sampai/ditolak browser: atur `TRUST_PROXY=1` bila di balik reverse proxy HTTPS, dan pastikan `Secure`/`SameSite` sesuai (lihat bawah).
-- `404` pada `/api/auth/login` → permintaan tidak sampai ke Express (cek proxy/nginx atau URL yang diakses).
+Dokumentasi lengkap kontrak, contoh permintaan/jawaban, dan daftar kode galat ada di [`docs/api/README.md`](docs/api/README.md).
 
-### Cookie & CORS untuk HTTPS / beda origin
-- Di balik reverse proxy (Render, nginx, tunnel HTTPS), biarkan `TRUST_PROXY=1` (default). Express lalu membaca `X-Forwarded-Proto` dan menandai cookie `Secure` saat request masuk via HTTPS. Set `TRUST_PROXY=0` hanya jika Express langsung menangani TLS/tanpa proxy.
-- Frontend & API **satu origin** (Express menyajikan `client/dist`): `COOKIE_SAMESITE=lax`, `Secure` otomatis.
-- Frontend & API **beda origin/site**: set di server `CLIENT_ORIGIN=https://url-frontend-anda` (boleh beberapa, pisah koma; `*` tidak didukung untuk sesi cookie), `COOKIE_SAMESITE=none` (memaksa `Secure`, wajib HTTPS), dan di build client `VITE_API_BASE=https://url-api-anda`. Client selalu mengirim `credentials: "include"`.
-- Opsi tambahan: `COOKIE_SECURE=true|false` untuk menimpa deteksi otomatis (mis. `false` hanya untuk HTTP lokal).
+### Catatan Cookie, Proxy, dan CORS
 
-## API Rekap (SRS `FR-REP`)
-| Endpoint | Peran | Varian | Keterangan |
-|---|---|---|---|
-| `GET /api/reports/sales?from=YYYY-MM-DD&to=YYYY-MM-DD` | `OWNER` | mini, dapur, lengkap | Jumlah pesanan non-`CANCELLED`, pendapatan dari `Payment.amount`, per metode bayar, per kanal, 3 item terlaris. Default rentang: hari ini (Asia/Jakarta). |
-| `GET /api/reports/orders.csv?from=YYYY-MM-DD&to=YYYY-MM-DD` | `OWNER` | lengkap saja | Satu baris per item pesanan non-`CANCELLED`; menjawab `404` di `mini`/`dapur` (`FR-CFG-2`). |
+- Di balik reverse proxy HTTPS (Render, nginx), `TRUST_PROXY=1` (default) membuat Express membaca `X-Forwarded-Proto` dan menandai cookie `Secure`.
+- Frontend dan API satu origin secara default (Express menyajikan `client/dist`): `COOKIE_SAMESITE=lax`.
+- Jika frontend dan API beda origin, isi `CLIENT_ORIGIN` di server, `COOKIE_SAMESITE=none` (wajib HTTPS), dan `VITE_API_BASE` saat build client.
+- Jika login mengembalikan `401 AUTH_INVALID`, pastikan `npm run db:seed` dijalankan pada `DATABASE_URL` yang sama.
 
-## API Menu, Pesanan, dan Akun Staf
+## Struktur Repositori
 
-| Endpoint | Peran | Keterangan |
-|---|---|---|
-| `GET/POST /api/menu` | Baca: semua pengguna login. Tulis: `OWNER` | Daftar dan tambah menu (`name`, `price`, `description`, `photoUrl`). `photoUrl` harus tautan langsung gambar (`http/https`), path lokal `/...`, atau kosong; tautan halaman berbagi seperti `share.google`/Google Drive ditolak `400`. Alias lama: `/api/menu-items`. |
-| `PATCH /api/menu/{id}` | `OWNER` semua kolom; staf lain hanya `soldOut` | Ubah menu atau tandai habis/tersedia (`FR-MENU-01`, `FR-MENU-02`). |
-| `DELETE /api/menu/{id}` | `OWNER` | Hapus menu yang belum pernah dipesan; menu yang pernah dipesan ditolak `409` (`FR-MENU-01`). |
-| `PATCH /api/orders/{id}` | `CASHIER`, `OWNER` | Ganti daftar item `{ "items": [{ "menuItemId": 1, "quantity": 2 }] }`; hanya status `NEW` dan belum ada pembayaran (`FR-ORD-04`). |
-| `GET /api/orders?status=&from=&to=&unpaid=true` | Semua staf | Daftar pesanan; saring menurut status, rentang tanggal, atau `unpaid=true` untuk yang belum lunas (`FR-ORD-05`, `FR-PAY-06`). Memuat `nomorMeja`, `nomorTelepon`, dan `customer`. |
-| `POST /api/orders` | `CASHIER`, `OWNER` | Buat pesanan; wajib mengisi minimal satu penanda aktif (`nomorMeja` dan/atau `nomorTelepon`) sesuai konfigurasi (`FR-ORD-06`, `FR-ORD-07`, `FR-ORD-08`). Nomor telepon dinormalisasi dan dicocokkan ke `Customer` lama atau membuat pelanggan baru. |
-| `POST /api/orders/{id}/status` | Semua staf | Majukan status berurutan atau batalkan dengan `cancelReason`; pembatalan hanya dari `NEW` dan belum dibayar (`FR-ORD-03`). |
-| `POST /api/orders/{id}/payments` | `CASHIER`, `OWNER` | Catat satu pembayaran per pesanan dengan `amount` sama dengan total (`FR-PAY-01`); pembayaran kedua ditolak `409`. Untuk `CASH`, `cashReceived` wajib diisi dan tidak boleh kurang dari total (`FR-PAY-02`); respons memuat `change` dan `payment.paidAt` untuk struk cetak (`FR-PAY-07`). |
-| `GET, POST /api/categories` | Baca: semua pengguna login. Tulis: `OWNER` | Kategori menu (`FR-MENU-03`); hanya terdaftar bila `kategoriMenu` aktif, selain itu `404`. Menu dapat diberi `categoryId`. |
-| `GET /api/kitchen/orders` | Semua staf | Antrean layar dapur: pesanan `NEW` dari yang paling lama beserta item & penanda (`FR-KDS-01`); `404` bila `layarDapur` nonaktif. Tandai Disajikan lewat `POST /api/orders/{id}/status` (`FR-KDS-02`). |
-| `GET/POST /api/users` | `OWNER` | Daftar dan buat akun staf (`FR-USR-01`). |
-| `PATCH /api/users/{id}` | `OWNER` | Ubah nama/email/peran/kata sandi atau nonaktifkan akun (`active: false`). |
+```text
+config/products/          Konfigurasi produk (mini.json, dapur.json, lengkap.json)
+server/
+  prisma/                 schema.prisma, migrasi, dan seed.ts
+  src/config/             loadConfig.ts, batasanFitur.ts, context, zona waktu
+  src/core/               Modul inti: auth, menu, orders, payments, reports, users
+  src/features/           Fitur opsional: kategori-menu, layar-dapur, ekspor-csv
+  tests/                  Uji otomatis Vitest + Supertest
+  Dockerfile              Build server + client menjadi satu image
+client/src/               Frontend React + Vite + TypeScript
+docs/                     SRS, arsitektur, planning, api, penggunaan-ai
+docker-compose.yml        Lingkungan lokal (db, migrasi, server, client)
+.github/workflows/ci.yml  CI build, test, coverage, type-check
+```
 
-Autentikasi memakai cookie `httpOnly` berumur 12 jam (`POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`). Tanpa sesi → `401`; peran bukan `OWNER` → `403`.
+## Deployment
 
-## Deployment & Catatan Layanan Gratis
-- Web service: Render (paket gratis bisa tidur setelah 15 menit tanpa permintaan; pembukaan pertama bisa lambat).
-- Database: Neon PostgreSQL (satu proyek per produk; compute bisa tidur setelah 5 menit tidak aktif).
-- Hindari pemantau otomatis yang terus menembak link agar kuota jam layanan tidak habis.
+- Target: satu layanan web per produk dari `server/Dockerfile` yang sama dengan `PRODUCT_CONFIG` berbeda, dan satu basis data PostgreSQL (Neon) per produk.
+- Layanan gratis dapat tertidur saat tidak dipakai sehingga permintaan pertama lebih lambat; hindari pemantau otomatis yang menghabiskan kuota.
+- Variabel lingkungan yang wajib diisi di layanan: `DATABASE_URL`, `SESSION_SECRET` (minimal 16 karakter, berbeda tiap produk), dan `PRODUCT_CONFIG`.
 
-## Link & Akun Demo (dari `npm run db:seed`)
-- Link Mini: (isi setelah deploy)
-- Link Lengkap: (isi setelah deploy)
+## Aturan Kolaborasi
 
-| Email | Kata sandi | Peran |
-|---|---|---|
-| `pemilik@notawarung.test` | `Pemilik123!` | `OWNER` — satu-satunya peran yang dapat melihat rekap & ekspor CSV |
-| `kasir@notawarung.test` | `Kasir123!` | `CASHIER` — mencatat pesanan & pembayaran |
-| `dapur@notawarung.test` | `Dapur123!` | `KITCHEN` — mengubah status pesanan |
-
-> Akun demo di atas hanya untuk pengembangan/pengujian; ganti atau nonaktifkan sebelum produksi.
-
-## Tim & Keterlacakan
-- Anggota tim: *(isi nama & NIM)*
-- Cantumkan ID kebutuhan (misalnya `FR-ORD`, `FR-REP`, `FR-CFG`, `FR-KDS`) pada uji, catatan perubahan, dan commit.
+- Jangan pernah meng-commit `.env`, `DATABASE_URL`, atau `SESSION_SECRET`.
+- Cantumkan ID kebutuhan SRS (mis. `FR-ORD-01`) pada nama/deskripsi uji, catatan perubahan, dan pesan commit.
+- Jangan mengubah `docs/SRS_NotaWarung.pdf` lama dan diagram arsitektur tanpa persetujuan tim.
+- Aturan kerja lengkap ada di `AGENTS.md`.

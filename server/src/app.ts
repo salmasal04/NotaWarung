@@ -20,6 +20,7 @@ import { buatRouterReports } from "./core/reports/reports.routes.js";
 import { buatRouterUsers } from "./core/users/users.routes.js";
 import { buatRouterKategoriMenu } from "./features/kategori-menu/kategori.routes.js";
 import { buatRouterLayarDapur } from "./features/layar-dapur/dapur.routes.js";
+import { buatRouterEksporCsv } from "./features/ekspor-csv/ekspor.routes.js";
 
 function setelanTrustProxy(): boolean | number | string | string[] {
   const mentah = process.env.TRUST_PROXY;
@@ -91,13 +92,19 @@ export function createApp(ctx: AppContext): Express {
   // Fitur opsional: endpoint hanya terdaftar bila fiturnya dipilih di konfigurasi produk.
   if (ctx.fitur.kategoriMenu) app.use(buatRouterKategoriMenu(ctx));
   if (ctx.fitur.layarDapur) app.use(buatRouterLayarDapur(ctx));
+  if (ctx.fitur.eksporCsv) app.use(buatRouterEksporCsv(ctx));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "NOT_FOUND", message: "Endpoint tidak ditemukan" });
   });
 
-  const folderClient = path.resolve(process.cwd(), "..", "client", "dist");
-  if (fs.existsSync(folderClient)) {
+  // Frontend hasil build (client/dist) disajikan dari Express yang sama bila tersedia.
+  // CWD dapat berada di server/ (pengembangan) atau root repo/container (produksi).
+  const folderClient = [
+    path.resolve(process.cwd(), "..", "client", "dist"),
+    path.resolve(process.cwd(), "client", "dist")
+  ].find((p) => fs.existsSync(p));
+  if (folderClient) {
     app.use(express.static(folderClient));
     app.get("*", (_req, res) => {
       res.sendFile(path.join(folderClient, "index.html"));

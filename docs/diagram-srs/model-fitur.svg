@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <style>
+      .judul { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #475569; }
+      .akar { fill: #1d4ed8; stroke: #1e3a8a; stroke-width: 2; rx: 10; }
+      .wajib { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.6; rx: 8; }
+      .opsional { fill: #ffffff; stroke: #334155; stroke-width: 1.6; rx: 8; }
+      .grup { fill: #fef3c7; stroke: #b45309; stroke-width: 1.6; rx: 8; }
+      .teks-akar { font-size: 15px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+      .teks { font-size: 12px; fill: #0f172a; text-anchor: middle; }
+      .teks-grup { font-size: 11px; font-weight: 700; fill: #78350f; text-anchor: middle; }
+      .legend { font-size: 11.5px; fill: #334155; }
+      .garis { stroke: #334155; stroke-width: 1.6; fill: none; }
+      .label { font-size: 10.5px; fill: #475569; }
+    </style>
+  </defs>
+  <rect width="1280" height="760" fill="#ffffff"/>
+  <text x="30" y="34" class="judul">Model Fitur NotaWarung (notasi FODA ringkas)</text>
+  <text x="30" y="54" class="sub">Lingkaran/garis penuh = wajib; kotak putih = opsional; kotak kuning = grup pilihan. Batasan lintas-pohon C1 dan C2 diperiksa validator konfigurasi.</text>
+
+  <!-- Root -->
+  <rect class="akar" x="540" y="80" width="200" height="48"/>
+  <text x="640" y="110" class="teks-akar">NotaWarung</text>
+
+  <!-- Core mandatory features -->
+  <rect class="wajib" x="60" y="190" width="150" height="48"/>
+  <text x="135" y="219" class="teks">Kelola Menu</text>
+  <rect class="wajib" x="230" y="190" width="150" height="48"/>
+  <text x="305" y="219" class="teks">Catat Pesanan</text>
+  <rect class="wajib" x="400" y="190" width="160" height="48"/>
+  <text x="480" y="219" class="teks">Catat Pembayaran</text>
+  <rect class="wajib" x="580" y="190" width="160" height="48"/>
+  <text x="660" y="219" class="teks">Rekap Penjualan</text>
+  <rect class="wajib" x="760" y="190" width="160" height="48"/>
+  <text x="840" y="219" class="teks">Akun &amp; Peran</text>
+  <rect class="wajib" x="940" y="190" width="180" height="48"/>
+  <text x="1030" y="219" class="teks">Validasi Konfigurasi</text>
+
+  <path class="garis" d="M 590 128 C 590 160, 135 150, 135 188"/>
+  <path class="garis" d="M 605 128 C 605 160, 305 150, 305 188"/>
+  <path class="garis" d="M 625 128 C 625 160, 480 150, 480 188"/>
+  <path class="garis" d="M 645 128 C 645 160, 660 150, 660 188"/>
+  <path class="garis" d="M 665 128 C 665 160, 840 150, 840 188"/>
+  <path class="garis" d="M 690 128 C 690 160, 1030 150, 1030 188"/>
+
+  <!-- Optional features -->
+  <rect class="opsional" x="60" y="320" width="150" height="48"/>
+  <text x="135" y="349" class="teks">Kategori Menu</text>
+
+  <rect class="grup" x="250" y="320" width="180" height="48"/>
+  <text x="340" y="342" class="teks-grup">Penanda Pesanan</text>
+  <text x="340" y="358" class="label" text-anchor="middle">opsional • grup OR</text>
+
+  <rect class="opsional" x="270" y="430" width="135" height="44"/>
+  <text x="337" y="457" class="teks">Nomor Meja</text>
+  <rect class="opsional" x="425" y="430" width="135" height="44"/>
+  <text x="492" y="457" class="teks">Nomor Telepon</text>
+
+  <rect class="opsional" x="600" y="320" width="150" height="48"/>
+  <text x="675" y="349" class="teks">Layar Dapur</text>
+
+  <rect class="grup" x="790" y="300" width="210" height="52"/>
+  <text x="895" y="322" class="teks-grup">Metode Bayar</text>
+  <text x="895" y="339" class="label" text-anchor="middle">Tunai wajib • QRIS/Transfer opsional</text>
+
+  <rect class="opsional" x="752" y="430" width="90" height="44"/>
+  <text x="797" y="457" class="teks">Tunai</text>
+  <rect class="opsional" x="852" y="430" width="90" height="44"/>
+  <text x="897" y="457" class="teks">QRIS</text>
+  <rect class="opsional" x="952" y="430" width="110" height="44"/>
+  <text x="1007" y="457" class="teks">Transfer Bank</text>
+
+  <rect class="grup" x="1060" y="300" width="180" height="52"/>
+  <text x="1150" y="322" class="teks-grup">Waktu Bayar</text>
+  <text x="1150" y="339" class="label" text-anchor="middle">wajib • grup XOR</text>
+  <rect class="opsional" x="1050" y="430" width="100" height="44"/>
+  <text x="1100" y="457" class="teks">Bayar di Awal</text>
+  <rect class="opsional" x="1160" y="430" width="100" height="44"/>
+  <text x="1210" y="457" class="teks">Bayar di Akhir</text>
+
+  <rect class="opsional" x="330" y="560" width="170" height="48"/>
+  <text x="415" y="589" class="teks">Ekspor CSV</text>
+
+  <!-- Connectors optional -->
+  <path class="garis" d="M 120 238 C 120 280, 135 290, 135 318"/>
+  <path class="garis" d="M 320 238 C 320 280, 340 290, 340 318"/>
+  <path class="garis" d="M 340 368 C 340 390, 337 405, 337 428"/>
+  <path class="garis" d="M 340 368 C 360 400, 460 400, 492 428"/>
+  <path class="garis" d="M 460 238 C 460 280, 640 280, 670 318"/>
+  <path class="garis" d="M 500 238 C 540 270, 860 270, 895 298"/>
+  <path class="garis" d="M 895 352 C 895 380, 797 390, 797 428"/>
+  <path class="garis" d="M 895 352 C 895 385, 897 405, 897 428"/>
+  <path class="garis" d="M 895 352 C 895 385, 1007 400, 1007 428"/>
+  <path class="garis" d="M 680 238 C 780 260, 1120 265, 1150 298"/>
+  <path class="garis" d="M 1150 352 C 1120 390, 1110 405, 1100 428"/>
+  <path class="garis" d="M 1150 352 C 1180 390, 1200 405, 1205 428"/>
+  <path class="garis" d="M 690 238 C 640 380, 460 480, 415 558"/>
+
+  <!-- Constraints -->
+  <rect x="60" y="640" width="1160" height="92" fill="#f8fafc" stroke="#cbd5e1" rx="8"/>
+  <text x="78" y="665" class="legend" font-weight="700">Batasan lintas-pohon (SRS 4.2):</text>
+  <text x="78" y="686" class="legend">C1 — Bayar di Akhir membutuhkan Nomor Meja. Jika dilanggar, server berhenti saat startup dan menyebut batasan C1.</text>
+  <text x="78" y="706" class="legend">C2 — Layar Dapur membutuhkan minimal satu penanda (Nomor Meja atau Nomor Telepon). Validator memeriksa keduanya dari data config/products/*.json.</text>
+</svg>

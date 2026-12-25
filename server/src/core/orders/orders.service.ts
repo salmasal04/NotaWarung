@@ -3,6 +3,7 @@ import { kanalDiizinkan } from "../../config/batasanFitur.js";
 import { jakartaDayBounds, todayJakarta } from "../../config/waktu.js";
 import type { AppContext } from "../../config/context.js";
 import { KesalahanDomain } from "../errors.js";
+import { DataPembayaranSchema, validasiPembayaran } from "../payments/payments.service.js";
 
 const TanggalSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD");
 
@@ -46,7 +47,9 @@ export const BuatOrderSchema = z.object({
         note: z.string().optional()
       })
     )
-    .min(1)
+    .min(1),
+  // FR-PAY-05: pada produk Bayar di Awal, pembayaran disertakan saat pesanan dibuat.
+  payment: DataPembayaranSchema.optional()
 });
 
 export const UbahStatusSchema = z.object({
@@ -175,6 +178,26 @@ export async function buatOrder(ctx: AppContext, masukan: z.infer<typeof BuatOrd
   const jumlahHariIni = await ctx.prisma.order.count({ where: { orderDate } });
   const code = `A-${String(jumlahHariIni + 1).padStart(3, "0")}`;
 
+  // FR-PAY-05: Bayar di Awal mewajibkan pembayaran disimpan bersama pesanan dalam satu
+  // operasi tulis bersarang (atomik). Bayar di Akhir menolak pembayaran saat pembuatan.
+  let pembayaran: ReturnType<typeof validasiPembayaran> | null = null;
+  if (ctx.fitur.waktuBayar === "DI_AWAL") {
+    if (!masukan.payment) {
+      throw new KesalahanDomain(
+        "PAYMENT_REQUIRED",
+        400,
+        "Pesanan Bayar di Awal wajib disertai pembayaran"
+      );
+    }
+    pembayaran = validasiPembayaran(ctx, total, { ...masukan.payment, amount: total });
+  } else if (masukan.payment) {
+    throw new KesalahanDomain(
+      "PAYMENT_NOT_ALLOWED",
+      400,
+      "Pembayaran tidak dapat disertakan saat membuat pesanan Bayar di Akhir"
+    );
+  }
+
   return ctx.prisma.order.create({
     data: {
       code,
@@ -188,6 +211,18 @@ export async function buatOrder(ctx: AppContext, masukan: z.infer<typeof BuatOrd
       total,
       tableId: masukan.tableId ?? null,
       items: { create: itemData },
+      ...(pembayaran
+        ? {
+            payments: {
+              create: {
+                method: pembayaran.method,
+                amount: pembayaran.amount,
+                cashReceived: pembayaran.cashReceived,
+                senderName: pembayaran.senderName
+              }
+            }
+          }
+        : {}),
       ...(masukan.delivery
         ? {
             deliveryInfo: {

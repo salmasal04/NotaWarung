@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="850" viewBox="0 0 1280 850" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .judul { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #475569; }
+      .kotak { fill: #f8fafc; stroke: #334155; stroke-width: 1.5; rx: 8; }
+      .inti { fill: #eff6ff; stroke: #1d4ed8; }
+      .opsional { fill: #fefce8; stroke: #a16207; }
+      .pendukung { fill: #f1f5f9; stroke: #64748b; stroke-dasharray: 5 3; }
+      .nama { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tabel { font-size: 11px; fill: #64748b; }
+      .isi { font-size: 11.5px; fill: #1e293b; }
+      .relasi { font-size: 11px; fill: #334155; }
+      .garis { stroke: #334155; stroke-width: 1.4; fill: none; marker-end: url(#arrow); }
+      .garis-tanpa { stroke: #64748b; stroke-width: 1.2; fill: none; stroke-dasharray: 4 3; }
+    </style>
+  </defs>
+  <rect width="1280" height="850" fill="#ffffff"/>
+  <text x="30" y="34" class="judul">Model Domain NotaWarung</text>
+  <text x="30" y="54" class="sub">Tujuh kelas inti (biru/kuning) dan model pendukung di skema Prisma (putus-putus). Atribut mengikuti implementasi aktual.</text>
+
+  <!-- Pengguna / Staff -->
+  <rect class="kotak inti" x="30" y="80" width="250" height="155"/>
+  <text x="42" y="102" class="nama">Pengguna (Staff)</text>
+  <text x="170" y="102" class="tabel">staff</text>
+  <text x="42" y="122" class="isi">id, nama, email (unik)</text>
+  <text x="42" y="140" class="isi">kataSandiHash, aktif</text>
+  <text x="42" y="158" class="isi">peran: OWNER | CASHIER | KITCHEN[]</text>
+  <text x="42" y="176" class="isi">dibuatPada, diperbaruiPada</text>
+
+  <!-- Kategori -->
+  <rect class="kotak opsional" x="330" y="80" width="210" height="130"/>
+  <text x="342" y="102" class="nama">Kategori</text>
+  <text x="438" y="102" class="tabel">category</text>
+  <text x="342" y="122" class="isi">id</text>
+  <text x="342" y="140" class="isi">nama</text>
+  <text x="342" y="158" class="isi">urutanTampil</text>
+
+  <!-- Menu -->
+  <rect class="kotak inti" x="590" y="80" width="260" height="170"/>
+  <text x="602" y="102" class="nama">Menu (MenuItem)</text>
+  <text x="602" y="122" class="isi">id, nama, harga (rupiah bulat)</text>
+  <text x="602" y="140" class="isi">deskripsi, fotoUrl</text>
+  <text x="602" y="158" class="isi">habis (soldOut)</text>
+  <text x="602" y="176" class="isi">kategoriId? → Category</text>
+  <text x="602" y="194" class="isi">dibuatPada, diperbaruiPada</text>
+
+  <!-- Pelanggan -->
+  <rect class="kotak inti" x="900" y="80" width="340" height="145"/>
+  <text x="912" y="102" class="nama">Pelanggan (Customer)</text>
+  <text x="912" y="122" class="isi">id, nama</text>
+  <text x="912" y="140" class="isi">nomorTelepon (unik)</text>
+  <text x="912" y="158" class="isi">poin</text>
+  <text x="912" y="176" class="sub">Dipakai saat fitur Nomor Telepon aktif</text>
+
+  <!-- ItemPesanan -->
+  <rect class="kotak inti" x="30" y="330" width="280" height="160"/>
+  <text x="42" y="352" class="nama">ItemPesanan</text>
+  <text x="155" y="352" class="tabel">order_item</text>
+  <text x="42" y="372" class="isi">id, pesananId → Order</text>
+  <text x="42" y="390" class="isi">menuId → MenuItem</text>
+  <text x="42" y="408" class="isi">jumlah</text>
+  <text x="42" y="426" class="isi">hargaSatuan (salinan saat dipesan)</text>
+  <text x="42" y="444" class="isi">catatan?</text>
+
+  <!-- Pesanan -->
+  <rect class="kotak inti" x="410" y="330" width="430" height="245"/>
+  <text x="422" y="352" class="nama">Pesanan (Order)</text>
+  <text x="422" y="372" class="isi">id, kode (A-001, unik per tanggal)</text>
+  <text x="422" y="390" class="isi">tanggalPesanan, kanal: DINE_IN|TAKEAWAY|DELIVERY</text>
+  <text x="422" y="408" class="isi">status: NEW|PREPARING|READY|COMPLETED|CANCELLED</text>
+  <text x="422" y="426" class="isi">namaPelanggan?, pelangganId?</text>
+  <text x="422" y="444" class="isi">nomorMeja?, nomorTelepon?, alasanBatal?</text>
+  <text x="422" y="462" class="isi">total (dihitung server), mejaId?</text>
+  <text x="422" y="480" class="isi">dibuatPada, diperbaruiPada</text>
+  <text x="422" y="500" class="sub">Catatan: relasi pelanggan opsional; meja bebas berupa teks.</text>
+
+  <!-- Pembayaran -->
+  <rect class="kotak inti" x="920" y="330" width="320" height="190"/>
+  <text x="932" y="352" class="nama">Pembayaran (Payment)</text>
+  <text x="932" y="372" class="isi">id, pesananId → Order</text>
+  <text x="932" y="390" class="isi">metode: CASH | QRIS | BANK_TRANSFER</text>
+  <text x="932" y="408" class="isi">jumlahBayar (sama dengan total)</text>
+  <text x="932" y="426" class="isi">uangDiterima? (untuk CASH)</text>
+  <text x="932" y="444" class="isi">namaPengirim? (QRIS/transfer)</text>
+  <text x="932" y="462" class="isi">waktuBayar</text>
+  <text x="932" y="486" class="sub">Aturan bisnis: maksimal satu per pesanan</text>
+
+  <!-- DeliveryInfo -->
+  <rect class="kotak pendukung" x="200" y="640" width="300" height="145"/>
+  <text x="212" y="662" class="nama">DeliveryInfo</text>
+  <text x="212" y="682" class="isi">id, pesananId (unik) → Order</text>
+  <text x="212" y="700" class="isi">namaPenerima, telepon, alamat</text>
+  <text x="212" y="718" class="isi">biayaKirim (masuk ke total)</text>
+  <text x="212" y="738" class="sub">Hanya terisi untuk kanal DELIVERY</text>
+
+  <!-- DiningTable -->
+  <rect class="kotak pendukung" x="560" y="640" width="240" height="125"/>
+  <text x="572" y="662" class="nama">DiningTable</text>
+  <text x="572" y="682" class="isi">id, nomor (unik), kursi</text>
+  <text x="572" y="700" class="isi">qrToken? (unik)</text>
+  <text x="572" y="720" class="sub">Disiapkan di skema; UI memakai nomorMeja teks</text>
+
+  <!-- PointEntry -->
+  <rect class="kotak pendukung" x="850" y="640" width="260" height="125"/>
+  <text x="862" y="662" class="nama">PointEntry</text>
+  <text x="862" y="682" class="isi">id, pelangganId → Customer</text>
+  <text x="862" y="700" class="isi">poin, alasan</text>
+  <text x="862" y="720" class="sub">Disiapkan untuk pengembangan loyalitas</text>
+
+  <!-- Outlet -->
+  <rect class="kotak pendukung" x="850" y="190" width="390" height="112"/>
+  <text x="862" y="212" class="nama">Outlet</text>
+  <text x="862" y="232" class="isi">id, nama, alamat?</text>
+  <text x="862" y="250" class="isi">gambarQris?, rekeningBank?</text>
+  <text x="862" y="270" class="sub">Disiapkan di skema untuk identitas &amp; pembayaran</text>
+
+  <!-- Relasi -->
+  <path class="garis" d="M 380 145 C 440 145, 520 145, 588 145"/>
+  <text x="425" y="138" class="relasi">1 : 0..*</text>
+
+  <path class="garis" d="M 850 150 C 872 150, 878 150, 898 150"/>
+  <text x="852" y="143" class="relasi">0..* : 0..1</text>
+
+  <path class="garis" d="M 720 250 C 720 285, 610 285, 610 328"/>
+  <text x="625" y="292" class="relasi">1 : 0..*</text>
+
+  <path class="garis" d="M 420 250 C 380 280, 200 280, 180 328"/>
+  <text x="255" y="292" class="relasi">1 : 0..*</text>
+
+  <path class="garis" d="M 565 330 C 560 310, 460 310, 410 250"/>
+  <text x="470" y="300" class="relasi">0..* : 0..1</text>
+
+  <path class="garis" d="M 600 450 C 700 450, 800 430, 918 430"/>
+  <text x="730" y="442" class="relasi">1 : 0..1 (aturan)</text>
+
+  <path class="garis" d="M 550 575 C 550 610, 430 610, 390 638"/>
+  <text x="430" y="612" class="relasi">1 : 0..1</text>
+
+  <path class="garis-tanpa" d="M 700 575 C 720 605, 700 620, 690 638"/>
+  <text x="690" y="612" class="relasi">0..* : 0..1</text>
+
+  <path class="garis-tanpa" d="M 1050 225 C 1090 300, 1090 420, 1085 638"/>
+  <text x="1070" y="455" class="relasi">0..* : 0..1</text>
+</svg>

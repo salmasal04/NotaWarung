@@ -1,57 +1,96 @@
 erDiagram
-    PENGGUNA ||--o{ PESANAN : "mencatat"
-    PELANGGAN ||--o{ PESANAN : "membuat"
-    KATEGORI |o--o{ MENU : "mengelompokkan"
-    PESANAN ||--|{ ITEM_PESANAN : "berisi"
-    MENU ||--o{ ITEM_PESANAN : "dipesan sebagai"
-    PESANAN ||--o| PEMBAYARAN : "dilunasi oleh"
+    CATEGORY |o--o{ MENU_ITEM : "categoryId?"
+    ORDER ||--|{ ORDER_ITEM : "items"
+    MENU_ITEM ||--o{ ORDER_ITEM : "dipesan"
+    CUSTOMER |o--o{ ORDER : "customerId?"
+    ORDER ||--o| PAYMENT : "payments (maks 1)"
+    ORDER ||--o| DELIVERY_INFO : "deliveryInfo"
+    DINING_TABLE |o--o{ ORDER : "tableId?"
+    CUSTOMER ||--o{ POINT_ENTRY : "pointEntries"
 
-    PENGGUNA {
+    STAFF {
         int id PK
-        string nama
-        string email
-        string kata_sandi_hash
-        string peran "PEMILIK atau STAF"
-        boolean aktif
+        string name
+        string email UK
+        string passwordHash
+        Role_array roles "OWNER | CASHIER | KITCHEN"
+        boolean active
     }
-    PELANGGAN {
+    CATEGORY {
         int id PK
-        string nama
-        string nomor_telepon "boleh kosong"
+        string name
+        int sortOrder
     }
-    KATEGORI {
+    MENU_ITEM {
         int id PK
-        string nama
+        string name
+        int price "rupiah bulat"
+        string description "boleh kosong"
+        string photoUrl "boleh kosong"
+        boolean soldOut
+        int categoryId FK "boleh kosong"
     }
-    MENU {
+    DINING_TABLE {
         int id PK
-        string nama
-        int harga "rupiah bulat"
-        boolean tersedia
-        int kategori_id FK "boleh kosong"
+        int number UK
+        int seats
+        string qrToken UK "boleh kosong"
     }
-    PESANAN {
+    CUSTOMER {
         int id PK
-        date tanggal "hari pesanan, zona WIB"
-        string kode "unik per tanggal"
-        datetime waktu_pesan
-        string status "DIPROSES DISAJIKAN SELESAI DIBATALKAN"
+        string name
+        string phone UK
+        int points
+    }
+    ORDER {
+        int id PK
+        string code "A-001, unik per orderDate"
+        string orderDate "YYYY-MM-DD Asia/Jakarta"
+        Channel channel "DINE_IN | TAKEAWAY | DELIVERY"
+        OrderStatus status "NEW | PREPARING | READY | COMPLETED | CANCELLED"
+        string customerName "boleh kosong"
+        int customerId FK "boleh kosong"
+        string nomorMeja "boleh kosong"
+        string nomorTelepon "boleh kosong"
+        string cancelReason "boleh kosong"
         int total "dihitung server"
-        string nomor_meja "boleh kosong"
-        int pelanggan_id FK
-        int pengguna_id FK
+        int tableId FK "boleh kosong"
     }
-    ITEM_PESANAN {
+    ORDER_ITEM {
         int id PK
-        int pesanan_id FK
-        int menu_id FK
-        int jumlah
-        int harga_satuan "salinan harga saat dipesan"
+        int orderId FK
+        int menuItemId FK
+        int quantity
+        int unitPrice "salinan harga saat dipesan"
+        string note "boleh kosong"
     }
-    PEMBAYARAN {
+    PAYMENT {
         int id PK
-        int pesanan_id FK "unik"
-        datetime waktu_bayar
-        int jumlah_bayar
-        string metode "TUNAI QRIS TRANSFER"
+        int orderId FK
+        PaymentMethod method "CASH | QRIS | BANK_TRANSFER"
+        int amount "harus sama dengan total"
+        int cashReceived "boleh kosong, wajib untuk CASH"
+        string senderName "boleh kosong"
+        datetime paidAt
+    }
+    DELIVERY_INFO {
+        int id PK
+        int orderId FK "unik"
+        string recipientName
+        string phone
+        string address
+        int fee
+    }
+    POINT_ENTRY {
+        int id PK
+        int customerId FK
+        int points
+        string reason
+    }
+    OUTLET {
+        int id PK
+        string name
+        string address "boleh kosong"
+        string qrisImage "boleh kosong"
+        string bankAccount "boleh kosong"
     }

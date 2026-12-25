@@ -1,111 +1,111 @@
-# Dokumen Arsitektur NotaWarung
+# Dokumentasi Arsitektur NotaWarung
 
-NotaWarung adalah lini produk perangkat lunak untuk mencatat pesanan dan pembayaran di warung makan sederhana. Satu basis kode menghasilkan beberapa produk, dan setiap produk dibedakan oleh satu berkas konfigurasi. Dokumen ini menjelaskan susunan sistemnya, teknologi yang dipakai, cara variabilitas diwujudkan, dan cara produk di-deploy ke cloud.
+NotaWarung adalah lini produk perangkat lunak (SPL) untuk mencatat pesanan dan pembayaran di warung makan sederhana. Satu basis kode menghasilkan beberapa produk, dan setiap produk dibedakan oleh satu berkas konfigurasi JSON. Dokumen ini melengkapi SRS (`docs/SRS.pdf`): SRS menjelaskan **apa** yang harus dilakukan sistem, dokumen ini menjelaskan **bagaimana** sistem disusun.
 
-Dokumen ini melengkapi SRS (`docs/SRS.pdf`). SRS menjelaskan apa yang harus dilakukan sistem, sedangkan dokumen ini menjelaskan bagaimana sistem disusun untuk melakukannya.
+## 1. Prinsip Arsitektur
 
-## 1. Prinsip arsitektur
+1. **Satu basis kode, satu repositori.** Produk tidak dibuat dengan menyalin kode.
+2. **Monolit modular.** Seluruh sisi server berjalan sebagai satu aplikasi Express yang dibagi menjadi modul inti dan modul fitur opsional.
+3. **Fitur dipilih lewat konfigurasi.** Berkas JSON di `config/products/` menentukan fitur aktif; mengganti produk cukup mengganti variabel `PRODUCT_CONFIG`.
+4. **Satu produk, satu layanan web, satu basis data.** Setiap produk punya alamat sendiri dan datanya terpisah.
+5. **Teknologi umum dan satu bahasa.** TypeScript di frontend dan backend, validasi dengan Zod, akses data hanya lewat Prisma.
 
-Arsitektur sengaja dibuat sederhana karena tim kecil dan waktu pengerjaan terbatas. Lima prinsip berikut menjadi pegangan setiap keputusan.
-
-1. **Satu basis kode, satu repositori.** Produk tidak boleh dibuat dengan menyalin kode.
-2. **Monolit modular.** Seluruh sisi server berjalan sebagai satu aplikasi yang dibagi menjadi modul. Tidak ada layanan mikro.
-3. **Fitur dipilih lewat konfigurasi.** Berkas JSON menentukan fitur apa yang aktif. Mengganti produk cukup dengan mengganti berkas itu.
-4. **Satu produk, satu layanan web, satu basis data.** Setiap produk punya link sendiri dan datanya terpisah dari produk lain.
-5. **Pakai teknologi yang umum.** Satu bahasa (TypeScript) di frontend dan backend, supaya mudah dipelajari dan diperbaiki bersama.
-
-## 2. Gambaran arsitektur
+## 2. Gambaran Arsitektur
 
 ![Diagram komponen NotaWarung](diagram/komponen.png)
 
 *Gambar 1. Komponen NotaWarung*
 
-Staf membuka aplikasi di browser. Frontend meminta `GET /api/config` untuk mengetahui fitur apa yang aktif, lalu hanya menampilkan layar milik fitur itu. Semua data lewat REST API berformat JSON. Server membaca berkas konfigurasi saat dijalankan, memeriksanya, lalu mendaftarkan modul yang dibutuhkan.
+Frontend React meminta `GET /api/config` untuk mengetahui fitur aktif lalu hanya menampilkan layar milik fitur itu. Semua data lewat REST API JSON di bawah `/api`. Saat startup, server membaca berkas konfigurasi, memvalidasinya terhadap skema dan batasan lintas-fitur, lalu mendaftarkan router inti dan router fitur opsional yang dipilih. Frontend hasil build (`client/dist`) dapat disajikan oleh Express yang sama sehingga UI dan API berbagi satu origin.
 
 ### 2.1 Komponen
 
 | Komponen | Tanggung jawab | Selalu ada? |
 |---|---|---|
-| Frontend (React) | Menampilkan layar untuk staf dan pemilik, membaca `/api/config` untuk menentukan layar yang muncul | Ya |
-| Pemuat konfigurasi dan validator | Membaca berkas produk, memeriksa bentuk dan batasan antarfitur, menolak konfigurasi yang tidak valid | Ya |
-| Lapisan API | Menerima permintaan, memeriksa masukan dan hak akses, meneruskan ke modul | Ya |
-| Modul Autentikasi | Login, sesi, pembagian peran Pemilik dan Staf | Ya |
-| Modul Menu | Mengelola daftar menu, harga, dan status tersedia atau habis | Ya |
-| Modul Pesanan | Membuat pesanan, menghitung total, mengubah status | Ya |
-| Modul Pembayaran | Mencatat pembayaran tunai dan memeriksa kelunasan | Ya |
-| Modul Rekap harian | Menghitung jumlah pesanan dan pendapatan per hari | Ya |
-| Modul Kategori menu | Mengelompokkan menu ke dalam kategori | Hanya jika dipilih |
-| Modul Layar dapur | Menampilkan pesanan yang harus disiapkan | Hanya jika dipilih |
-| Modul Ekspor CSV | Mengunduh data pesanan sebagai berkas CSV | Hanya jika dipilih |
-| Akses data (`pg` dan SQL) | Satu-satunya pintu ke basis data, memakai kueri SQL berparameter | Ya |
+| Frontend (React + Vite) | Layar staf/pemilik, polling 5 detik, menyesuaikan tampilan dari `GET /api/config` | Ya |
+| Pemuat dan validator konfigurasi | Membaca JSON, validasi Zod, memeriksa batasan C1/C2 | Ya |
+| Lapisan API (Express) | Routing, cookie sesi, CORS opsional, validasi masukan, pemeriksaan peran | Ya |
+| Modul `auth` | Login, logout, sesi cookie `httpOnly`, pembacaan pengguna aktif | Ya |
+| Modul `menu` | Menu, harga, status habis, validasi URL foto, kategori opsional | Ya |
+| Modul `orders` | Membuat/mengubah pesanan, item, penanda, status, kode harian | Ya |
+| Modul `payments` | Pencatatan pembayaran, validasi tunai, kelunasan, aturan Bayar di Awal | Ya |
+| Modul `reports` | Rekap penjualan harian/rentang tanggal, 5 menu terlaris | Ya |
+| Modul `users` | Pengelolaan akun staf (khusus `OWNER`) | Ya |
+| Modul `features/kategori-menu` | Kategori menu dan pengelompokan menu | Hanya jika `kategoriMenu` |
+| Modul `features/layar-dapur` | Antrean pesanan untuk dapur | Hanya jika `layarDapur` |
+| Modul `features/ekspor-csv` | Unduhan pesanan dalam bentuk CSV | Hanya jika `eksporCsv` |
+| Akses data (Prisma + `@prisma/adapter-pg`) | Satu-satunya pintu ke PostgreSQL, termasuk transaksi atomik | Ya |
 | PostgreSQL | Menyimpan seluruh data | Ya |
 
-### 2.2 Susunan di dalam server
+### 2.2 Susunan di Dalam Server
 
-Setiap modul memakai tiga lapis yang sama:
+Setiap modul memakai lapisan yang sama:
 
-- **Route**: menerima permintaan HTTP, memeriksa masukan dan peran pengguna.
-- **Service**: berisi aturan bisnis, misalnya menghitung total dan memeriksa urutan status.
-- **Akses data**: membaca dan menulis lewat kueri SQL berparameter (`pg`). Pembuatan dan perubahan pesanan memakai transaksi.
+- **Route** (`*.routes.ts`): menerima permintaan HTTP, memvalidasi query/body dengan Zod, memeriksa sesi dan peran (`requireAuth`, `requireRole`).
+- **Service** (`*.service.ts`): berisi aturan bisnis, perhitungan total, validasi status, dan pemanggilan data. Uang disimpan sebagai bilangan bulat rupiah.
+- **Akses data (Prisma)**: modul memakai `ctx.prisma` (klien Prisma) untuk membaca/menulis; tidak ada SQL mentah tersebar di modul.
 
-Aturan bisnis hanya boleh ada di service. Frontend tidak boleh menghitung total sendiri, karena nilai yang dipercaya adalah hasil hitung server.
+Aturan bisnis dan perhitungan total hanya berada di service. Frontend tidak menghitung total yang dipercaya; total dihitung ulang di server.
 
 ## 3. Teknologi
 
-| Lapisan | Pilihan | Alasan | Alternatif yang ditolak |
-|---|---|---|---|
-| Bahasa | TypeScript | Satu bahasa untuk frontend dan backend; tipe data membantu menangkap salah ketik | JavaScript biasa (lebih mudah salah) |
-| Frontend | React dengan Vite | Umum dipakai, build menghasilkan berkas statis | Framework lain: tidak ada keuntungan untuk skala ini |
-| Backend | Node.js 22 LTS dengan Express | Sederhana, banyak contoh, cocok untuk REST API | Framework yang lebih besar: berlebihan |
-| Basis data | PostgreSQL | Berjalan di cloud tanpa disk lokal | SQLite: file hilang saat layanan gratis dijalankan ulang (lihat bagian 7) |
-| Akses data | `pg` dengan SQL biasa dan berkas migrasi bernomor | Tidak ada langkah generate atau unduhan biner, SQL terlihat apa adanya sehingga mudah dijelaskan, dan bisa diuji pada PostgreSQL asli di memori (PGlite) | ORM seperti Prisma: lebih ringkas, tetapi menambah mesin biner dan langkah generate yang tidak bisa dijalankan di semua lingkungan |
-| Pembaruan layar | Polling tiap 5 detik | Cukup untuk layar dapur dan papan pesanan; paling mudah dibuat dan diuji | Server-sent events atau WebSocket: lebih rumit tanpa manfaat nyata di skala warung |
-| Validasi masukan | Zod | Satu skema untuk memeriksa request dan berkas konfigurasi | Pemeriksaan manual |
-| Pengujian | Vitest dan Supertest | Uji unit untuk service dan uji API untuk endpoint | Uji end-to-end penuh: opsional jika waktu cukup |
-| CI | GitHub Actions | Gratis untuk repositori publik, satu tempat dengan kode | Layanan CI lain |
-| Kemasan | Dockerfile | Lingkungan sama di lokal dan cloud | Build manual di tiap layanan |
-| Hosting | Render (web service) dan Neon (PostgreSQL) | Tersedia paket gratis; lihat bagian 7 | Layanan cloud lain; arsitektur ini berbasis container sehingga mudah dipindah |
+| Lapisan | Pilihan | Alasan |
+|---|---|---|
+| Bahasa | TypeScript | Satu bahasa di frontend dan backend; tipe membantu menangkap kesalahan lebih awal |
+| Frontend | React 18 + Vite 6 | Umum dipakai, build statis ringan |
+| Backend | Node.js 22 LTS, Express 4, Zod | Sederhana, cocok untuk REST API; Zod dipakai untuk request dan konfigurasi |
+| Basis data | PostgreSQL | Berjalan di cloud tanpa disk lokal; tersedia di Neon |
+| Akses data | Prisma ORM 7 + `@prisma/adapter-pg` | Akses bertipe, migrasi bernomor di `server/prisma/migrations/`, `nested create` untuk operasi atomik, seed di `server/prisma/seed.ts` |
+| Autentikasi | `bcryptjs` + cookie `httpOnly` `nw_session` (12 jam) | Tidak menyimpan kata sandi mentah; sesi aman dari JavaScript klien |
+| Pembaruan layar | Polling 5 detik | Cukup untuk layar dapur dan daftar pesanan; sederhana diuji |
+| Pengujian | Vitest 5, Supertest, `@vitest/coverage-v8` | Uji unit service dan uji API; ambang cakupan baris 60% |
+| CI | GitHub Actions | Build, uji, dan coverage untuk tiga konfigurasi; type-check dan build client |
+| Kemasan | Dockerfile | Lingkungan sama di lokal dan cloud; satu image server+client |
+| Hosting | Render (web service) dan Neon (PostgreSQL) | Paket gratis tersedia; arsitektur berbasis container mudah dipindah |
 
-Frontend hasil build disajikan oleh server Express yang sama. Hasilnya satu layanan per produk, satu link, dan tidak perlu mengatur CORS.
+## 4. Struktur Repositori
 
-## 4. Struktur repositori
-
+```text
+NotaWarung/
+├─ README.md
+├─ docker-compose.yml            # db + migrasi + server + client (nginx) untuk lokal
+├─ .github/workflows/ci.yml      # uji otomatis, coverage, build
+├─ config/
+│  └─ products/
+│     ├─ mini.json
+│     ├─ dapur.json
+│     └─ lengkap.json
+├─ server/
+│  ├─ prisma/
+│  │  ├─ schema.prisma
+│  │  ├─ migrations/
+│  │  └─ seed.ts
+│  ├─ src/
+│  │  ├─ app.ts                  # createApp + jalankanServer
+│  │  ├─ config/                 # loadConfig, batasanFitur, context, zona waktu
+│  │  ├─ core/                   # auth, menu, orders, payments, reports, users, db, errors
+│  │  └─ features/               # kategori-menu, layar-dapur, ekspor-csv
+│  ├─ tests/                     # uji Vitest + Supertest (FakePrisma)
+│  ├─ vitest.config.ts           # ambang cakupan baris 60%
+│  └─ Dockerfile                 # build server + client
+├─ client/
+│  ├─ src/                       # App.tsx, api.ts, komponen layar
+│  └─ Dockerfile / nginx.conf
+└─ docs/
+   ├─ SRS.pdf
+   ├─ SRS_NotaWarung.md.txt
+   ├─ diagram-srs/
+   ├─ arsitektur/
+   ├─ planning/
+   ├─ api/
+   └─ penggunaan-ai/
 ```
-notawarung/
-├── README.md
-├── Dockerfile
-├── docker-compose.yml          # aplikasi + PostgreSQL untuk lokal
-├── .github/workflows/ci.yml    # uji otomatis
-├── config/
-│   └── products/
-│       ├── mini.json
-│       ├── dapur.json
-│       └── lengkap.json
-├── server/
-│   ├── db/migrations/          # berkas SQL bernomor (001_init.sql, ...)
-│   ├── src/
-│   │   ├── config/             # pemuat konfigurasi dan batasan fitur
-│   │   ├── db/                 # koneksi pg dan penjalan migrasi
-│   │   ├── seed.ts             # data dan akun demo
-│   │   ├── core/               # autentikasi, menu, pesanan, pembayaran, rekap
-│   │   ├── features/           # kategori-menu, layar-dapur, ekspor-csv
-│   │   └── app.ts
-│   └── tests/
-├── client/
-│   └── src/                    # halaman, komponen, pemanggil API
-└── docs/
-    ├── SRS.pdf
-    ├── arsitektur/
-    ├── planning/
-    ├── api/
-    └── penggunaan-ai/
-```
 
-Folder `core` dan `features` dipisah dengan sengaja. Orang yang membuka repositori langsung tahu bagian mana yang ada di semua produk dan bagian mana yang hanya muncul jika fiturnya dipilih.
+Folder `core` dan `features` dipisah agar jelas mana yang selalu ada di semua produk dan mana yang hanya muncul jika fiturnya dipilih (`NFR-08`).
 
-## 5. Penerapan variabilitas
+## 5. Penerapan Variabilitas
 
-### 5.1 Berkas konfigurasi
+### 5.1 Berkas Konfigurasi
 
 Setiap produk punya satu berkas JSON di `config/products/`. Contoh untuk produk Dapur:
 
@@ -123,39 +123,38 @@ Setiap produk punya satu berkas JSON di `config/products/`. Contoh untuk produk 
 }
 ```
 
-Server dijalankan dengan menyebut berkas yang dipakai lewat variabel lingkungan:
+Server dijalankan dengan `PRODUCT_CONFIG` berisi nama berkas (`dapur.json`), path relatif (`config/products/dapur.json`), atau path absolut. `loadProductConfig()` mencari kandidat path tersebut, memvalidasi dengan skema Zod, dan memeriksa batasan lintas-fitur. Galat bentuk maupun pelanggaran batasan menghentikan startup dengan pesan yang jelas.
 
-```
-PRODUCT_CONFIG=config/products/dapur.json
-```
-
-### 5.2 Dua cara mewujudkan fitur
-
-Tidak semua fitur perlu menjadi modul sendiri. Dipilih dua cara supaya kode tetap sederhana:
+### 5.2 Dua Cara Mewujudkan Fitur
 
 | Cara | Dipakai untuk fitur yang... | Contoh | Bentuk di kode |
 |---|---|---|---|
-| Modul terpisah | punya layar atau endpoint sendiri | Kategori menu, Layar dapur, Ekspor CSV | Folder di `features/`, hanya didaftarkan jika fitur dipilih |
-| Flag konfigurasi | hanya mengubah aturan modul inti | Penanda pesanan (nomor meja atau telepon), metode bayar QRIS dan transfer, waktu bayar | Modul inti membaca `ctx.fitur` dan menyesuaikan perilakunya |
+| Modul terpisah | punya layar atau endpoint sendiri | Kategori menu, Layar dapur, Ekspor CSV | Folder di `server/src/features/`, didaftarkan di `app.ts` hanya bila `ctx.fitur.*` aktif |
+| Flag konfigurasi | hanya mengubah aturan/validasi modul inti | Penanda pesanan, metode bayar QRIS/transfer, waktu bayar | Modul inti dan `server/src/config/batasanFitur.ts` membaca `ctx.fitur` |
 
-Aturan umumnya: kalau sebuah fitur dihilangkan, layar dan endpoint miliknya ikut hilang. Permintaan ke endpoint fitur yang tidak aktif dijawab `404`. Frontend juga menyembunyikan layar itu berdasarkan `GET /api/config`, tetapi penjagaan sebenarnya ada di server.
+Jika fitur opsional tidak dipilih, router-nya tidak didaftarkan sehingga permintaan ke endpoint-nya jatuh ke handler `/api` dan dijawab `404 NOT_FOUND`. Penanda atau metode bayar yang tidak aktif pada produk aktif ditolak dengan `404 FEATURE_DISABLED`. Frontend menyembunyikan layar berdasarkan `GET /api/config`, tetapi penjagaan utama tetap di server.
 
-### 5.3 Pemeriksaan batasan fitur
+Pemetaan nilai konfigurasi ke enum API ada di `server/src/config/batasanFitur.ts`:
+
+- Metode: `TUNAI → CASH`, `QRIS → QRIS`, `TRANSFER → BANK_TRANSFER`.
+- Kanal: `NOMOR_MEJA` mengizinkan `DINE_IN`; `NOMOR_TELEPON` mengizinkan `TAKEAWAY` dan `DELIVERY`.
+
+### 5.3 Pemeriksaan Batasan Fitur
 
 ![Alur pemuatan konfigurasi](diagram/konfigurasi.png)
 
 *Gambar 2. Alur pemuatan dan pemeriksaan konfigurasi saat server dijalankan*
 
-Batasan antarfitur ditulis sebagai daftar aturan di `server/src/config/`, bukan di dalam logika bisnis. Contoh bentuknya:
+Batasan lintas-pohon didefinisikan sebagai data di `server/src/config/batasanFitur.ts` (`BATASAN_ANTARFITUR`), bukan di logika bisnis:
 
-| Aturan | Isi | Alasan |
+| ID | Aturan | Alasan |
 |---|---|---|
-| C1 | Bayar di Akhir membutuhkan Nomor Meja | Pesanan yang belum dibayar harus bisa ditemukan lewat mejanya |
-| C2 | Layar Dapur membutuhkan Nomor Meja atau Nomor Telepon | Dapur perlu tahu pesanan itu untuk siapa |
+| C1 | Bayar di Akhir (`DI_AKHIR`) membutuhkan Nomor Meja | Pesanan belum dibayar harus bisa ditemukan/dilayani lewat meja (`FR-PAY-06`, `FR-ORD-07`) |
+| C2 | Layar Dapur membutuhkan Nomor Meja atau Nomor Telepon | Dapur butuh penanda pesanan yang jelas (`FR-KDS-01`) |
 
-Aturan di atas adalah contoh untuk menjelaskan mekanismenya. Daftar batasan yang berlaku mengikuti model fitur di SRS bagian 4.2 (saat ini sama dengan C1 dan C2 di atas), dan kode harus mengikuti SRS, bukan sebaliknya. Karena aturan berupa data, menambah batasan baru tidak mengubah modul lain. Pengujian otomatis memuat semua berkas di `config/products/` dan memastikan semuanya lolos validator.
+Karena aturan berupa data, menambah batasan baru tidak mengubah modul lain. Uji `server/tests/config.test.ts` memverifikasi ketiga konfigurasi resmi lolos dan konfigurasi tidak valid ditolak dengan pesan yang menyebut batasan.
 
-### 5.4 Contoh tiga produk
+### 5.4 Tiga Produk Resmi
 
 | Fitur | Mini | Dapur | Lengkap |
 |---|---|---|---|
@@ -166,135 +165,132 @@ Aturan di atas adalah contoh untuk menjelaskan mekanismenya. Daftar batasan yang
 | Waktu bayar | Di akhir | Di awal | Di akhir |
 | Ekspor CSV | tidak | tidak | ya |
 
-Mini cocok untuk warung yang dijaga satu orang, Dapur untuk warung dengan bagian dapur terpisah, dan Lengkap untuk warung yang butuh semua fitur. Kombinasi final yang resmi ada di SRS bagian 4.3, dan tabel ini harus disamakan dengan SRS jika ada perubahan.
-
-## 6. Data
+## 6. Data dan Transaksi
 
 ![Diagram data NotaWarung](diagram/data.png)
 
-*Gambar 3. Struktur basis data*
+*Gambar 3. Struktur basis data (skema Prisma)*
 
-Semua produk memakai **satu skema basis data yang sama**. Kolom atau tabel milik fitur yang tidak dipilih tetap ada tetapi kosong (misalnya `kategori_id` pada produk Mini). Pilihan ini membuat migrasi cukup satu set, dan perbedaan antarproduk hanya ada di konfigurasi. Kekurangannya, ada kolom yang tidak terpakai di sebagian produk, dan itu dianggap wajar untuk skala ini.
+Semua produk memakai **satu skema** di `server/prisma/schema.prisma` dengan migrasi bernomor di `server/prisma/migrations/`. Kolom/tabel milik fitur yang tidak dipilih tetap ada tetapi tidak dipakai (mis. `categoryId` pada produk Mini).
 
-### 6.1 Hubungan dengan model domain Tugas 1
+### 6.1 Model Utama
 
-Model domain Tugas 1 (Pelanggan, Menu, Pesanan, Pembayaran) menjadi dasar skema. Ada beberapa perubahan yang muncul saat arsitektur dirancang, dan semuanya perlu dicatat di SRS bagian Model domain:
+| Model Prisma | Isi utama | Keterangan |
+|---|---|---|
+| `Staff` | `id`, `name`, `email` unik, `passwordHash`, `roles` (`OWNER`/`CASHIER`/`KITCHEN`), `active` | Peran disimpan sebagai array enum `Role` |
+| `Category` | `id`, `name`, `sortOrder` | Hanya dipakai jika `kategoriMenu` aktif |
+| `MenuItem` | `id`, `name`, `price` (int rupiah), `description`, `photoUrl`, `soldOut`, `categoryId?` | Menu yang pernah dipesan tidak dihapus permanen |
+| `Customer` | `id`, `name`, `phone` unik, `points` | Dicocokkan dari nomor telepon yang dinormalisasi |
+| `Order` | `id`, `code` (`A-001`), `orderDate` (`YYYY-MM-DD` Asia/Jakarta), `channel`, `status`, `customerName?`, `customerId?`, `nomorMeja?`, `nomorTelepon?`, `cancelReason?`, `total`, `tableId?` | Unik `(orderDate, code)` |
+| `OrderItem` | `id`, `orderId`, `menuItemId`, `quantity`, `unitPrice`, `note?` | `unitPrice` menyalin harga saat dipesan |
+| `Payment` | `id`, `orderId`, `method`, `amount`, `cashReceived?`, `senderName?`, `paidAt` | Maksimal satu per pesanan ditegakkan di service |
+| `DeliveryInfo` | `id`, `orderId` unik, `recipientName`, `phone`, `address`, `fee` | Untuk kanal `DELIVERY` |
+| `DiningTable`, `Outlet`, `PointEntry` | Disiapkan di skema | Belum memiliki endpoint khusus |
 
-| Perubahan | Alasan |
-|---|---|
-| `nomorMeja` dipindah dari Pelanggan ke Pesanan | Nomor meja berubah setiap kunjungan, jadi ia milik satu pesanan, bukan ciri tetap pelanggan |
-| Ditambah `ItemPesanan` antara Pesanan dan Menu | Hubungan banyak-ke-banyak membutuhkan tempat untuk jumlah dan harga saat dipesan |
-| `harga_satuan` disalin ke ItemPesanan | Perubahan harga menu di kemudian hari tidak boleh mengubah pesanan lama |
-| Ditambah `Pengguna` | Staf dan pemilik perlu login dan setiap pesanan perlu tahu siapa pencatatnya |
-| Ditambah `Kategori` | Dibutuhkan fitur Kategori menu |
-| Status pesanan: DIPROSES, DISAJIKAN, SELESAI, DIBATALKAN | Penjelasan di Tugas 1 menyebut dua himpunan status yang berbeda; satu himpunan dipilih |
-| Satu pesanan punya paling banyak satu pembayaran | Sesuai Tugas 1; pembayaran bertahap tidak didukung |
+### 6.2 Aturan yang Dijaga Server
 
-### 6.2 Aturan yang dijaga server
-
-- Total pesanan dihitung di server dari jumlah dikali harga satuan.
-- Uang disimpan sebagai bilangan bulat rupiah.
-- Urutan status hanya boleh maju: DIPROSES, DISAJIKAN, SELESAI. Pembatalan hanya dari DIPROSES dan hanya untuk pesanan yang belum dibayar.
-- Pesanan tidak boleh SELESAI sebelum lunas.
-- Kode pesanan unik per hari dan mulai dari awal tiap hari.
-
-Rincian lengkap aturan bisnis ada di SRS bagian 3.3.
+- Total dihitung di server: `sum(quantity × unitPrice)` item, ditambah `DeliveryInfo.fee` bila ada. Uang selalu bilangan bulat rupiah.
+- Kode pesanan `A-` + nomor urut tiga angka yang mulai ulang tiap hari (`A-001`, `A-002`, ...).
+- Status hanya maju: `NEW → PREPARING → READY → COMPLETED`; pembatalan hanya dari `NEW`, wajib `cancelReason`, dan hanya jika belum dibayar.
+- Satu pesanan hanya punya satu pembayaran; `amount` wajib sama dengan total; untuk `CASH`, `cashReceived` wajib dan tidak boleh kurang dari total.
+- Pada produk Bayar di Awal (`DI_AWAL`), `POST /api/orders` wajib menyertakan objek `payment`; pesanan dan pembayaran disimpan atomik lewat nested `payments.create` Prisma (`FR-PAY-05`). Tanpa `payment` → `400 PAYMENT_REQUIRED`; menyertakan `payment` pada produk `DI_AKHIR` → `400 PAYMENT_NOT_ALLOWED`.
+- Pesanan `CANCELLED` tidak dihitung dalam laporan; pendapatan dihitung dari `Payment.amount` dan daftar item terlaris dibatasi 5 menu (`FR-REP-01`).
 
 ## 7. Deployment
 
 ![Diagram deployment NotaWarung](diagram/deployment.png)
 
-*Gambar 4. Deployment dua produk dari satu repositori*
+*Gambar 4. Deployment produk dari satu repositori*
 
 ### 7.1 Susunan
 
-- Minimal dua produk di-deploy, yaitu **Mini** dan **Lengkap**, karena perbedaan fiturnya paling jelas. Produk ketiga (Dapur) cukup dijalankan lokal.
-- Setiap produk adalah satu Render Web Service yang dibangun dari `Dockerfile` yang sama, dengan variabel `PRODUCT_CONFIG` yang berbeda.
-- Setiap produk punya satu proyek Neon sendiri, jadi data tidak tercampur.
-- Render membangun ulang layanan otomatis setiap ada push ke cabang `main`.
+- Minimal dua produk di-deploy publik, yaitu **Mini** dan **Lengkap**; **Dapur** dapat di-deploy tambahan atau dijalankan lokal.
+- Setiap produk adalah satu web service yang dibangun dari `server/Dockerfile` yang sama dengan `PRODUCT_CONFIG` berbeda. Image tersebut membangun frontend dan menyajikannya dari Express, sehingga satu layanan melayani UI dan API pada satu origin.
+- Setiap produk memakai basis data PostgreSQL terpisah (satu proyek Neon per produk).
+- Setiap push ke `main` memicu build dan deploy ulang di Render.
+- Tahap migrasi dan seed dijalankan sebelum server menerima trafik (di lokal oleh layanan `migrasi` pada `docker-compose.yml`; di cloud melalui perintah rilis/pre-deploy atau langkah deploy).
 
-### 7.2 Variabel lingkungan
+### 7.2 Variabel Lingkungan
 
 | Variabel | Fungsi | Contoh |
 |---|---|---|
-| `PRODUCT_CONFIG` | Berkas konfigurasi produk | `config/products/lengkap.json` |
-| `DATABASE_URL` | Alamat PostgreSQL produk itu | dari dashboard Neon |
-| `SESSION_SECRET` | Kunci penanda cookie sesi | teks acak panjang, berbeda tiap produk |
-| `PORT` | Port server | diberikan Render |
+| `PRODUCT_CONFIG` | Nama/path berkas konfigurasi produk | `mini.json`, `config/products/lengkap.json` |
+| `DATABASE_URL` | Alamat PostgreSQL produk | dari dashboard Neon |
+| `SESSION_SECRET` | Kunci tanda tangan cookie sesi (minimal 16 karakter, berbeda tiap produk) | teks acak panjang |
+| `PORT` | Port server | biasanya diberikan platform |
+| `TRUST_PROXY` | Jumlah hop proxy tepercaya untuk deteksi HTTPS cookie | default `1` |
+| `CLIENT_ORIGIN` | Daftar origin frontend bila beda origin (opsional) | `https://frontend.example` |
 
-Nilai rahasia disimpan di pengaturan layanan Render, tidak pernah di repositori.
+Nilai rahasia disimpan di pengaturan layanan cloud dan tidak pernah masuk repositori.
 
-### 7.3 Urutan saat layanan dijalankan
+### 7.3 Urutan Saat Layanan Dijalankan
 
-1. Validator memeriksa konfigurasi. Jika tidak valid, layanan berhenti dengan pesan yang jelas.
-2. Migrasi basis data dijalankan.
-3. Data demo (menu contoh dan akun demo) dimasukkan jika basis data masih kosong.
-4. Server melayani API dan frontend.
+1. Validator memeriksa bentuk berkas konfigurasi dan batasan C1/C2; jika gagal, proses berhenti dengan pesan galat.
+2. Pemeriksaan `SESSION_SECRET` (minimal 16 karakter) dan `DATABASE_URL`.
+3. Migrasi lalu seed dijalankan (di lokal otomatis oleh Compose; di cloud pada tahap rilis).
+4. Server melayani `/api` dan frontend hasil build.
 
-Akun demo untuk setiap peran dan setiap produk ditulis di README.
+### 7.4 Pengujian Otomatis
 
-### 7.4 Pengujian otomatis
+GitHub Actions menjalankan `npm run build` dan `npm run test:coverage` untuk matriks `PRODUCT_CONFIG` (`mini.json`, `dapur.json`, `lengkap.json`), serta type-check dan build frontend. `vitest.config.ts` menegakkan cakupan baris minimal 60% untuk `server/src/**/*.ts` (di luar generated/`db.ts`/`app.ts`). Status 26 Desember 2026: 44 uji lulus, cakupan baris ±88%.
 
-GitHub Actions menjalankan pengujian untuk ketiga konfigurasi pada setiap push dan pull request. Ini membuktikan bahwa basis kode yang sama benar-benar berjalan untuk semua produk.
-
-### 7.5 Batasan layanan gratis
-
-Informasi berikut diambil dari dokumentasi layanan pada 20 Desember 2026. Aturannya dapat berubah, jadi periksa lagi saat mendaftar.
+### 7.5 Batasan Layanan Gratis
 
 | Layanan | Batasan | Dampak pada rancangan |
 |---|---|---|
-| Render, web service gratis | Berhenti setelah 15 menit tanpa permintaan, dan butuh sekitar satu menit untuk bangun lagi. Disk bersifat sementara. Ada jatah 750 jam per bulan per workspace. | Link pertama kali dibuka bisa lambat. Tulis catatan di README. Data tidak boleh disimpan di disk. |
-| Render, PostgreSQL gratis | Kedaluwarsa 30 hari setelah dibuat, dan hanya satu per workspace | **Tidak dipakai.** Itu sebabnya basis data memakai Neon. |
-| Neon, paket gratis | Compute tidur setelah 5 menit tanpa aktivitas; penyimpanan 1 GB per proyek; banyak proyek diizinkan | Permintaan pertama setelah lama diam sedikit lebih lambat. Satu proyek per produk. |
+| Render web service gratis | Tidur setelah 15 menit tanpa permintaan, bangun ±1 menit; disk sementara; kuota jam per workspace | Buka link pertama bisa lambat; data tidak disimpan di disk |
+| Render PostgreSQL gratis | Kedaluwarsa 30 hari; satu per workspace | Tidak dipakai; basis data memakai Neon |
+| Neon paket gratis | Compute tidur setelah 5 menit tanpa aktivitas; penyimpanan 1 GB per proyek; banyak proyek diizinkan | Satu proyek per produk; permintaan pertama setelah lama diam lebih lambat |
 
-Karena itu, **jangan membuka link produk lewat pemantau otomatis** yang menjaga layanan tetap bangun, sebab jatah jam Render dipakai bersama oleh semua layanan di satu workspace.
+Jangan membuka link produk lewat pemantau otomatis yang terus menembak, karena kuota jam layanan gratis dipakai bersama.
 
-## 8. Keamanan dan mutu
+## 8. Keamanan dan Mutu
 
-- Kata sandi disimpan sebagai hash bcrypt. Sesi memakai cookie `httpOnly`, berlaku 12 jam.
-- Seluruh akses lewat HTTPS yang disediakan layanan hosting.
-- Setiap endpoint memeriksa peran. Pemilik boleh mengelola menu, akun, dan laporan; Staf boleh mencatat pesanan dan pembayaran.
-- Semua masukan diperiksa dengan skema Zod sebelum diproses.
-- Pembayaran QRIS dan transfer hanya dicatat oleh staf setelah dana dicek manual. Tidak ada integrasi payment gateway.
-- Setiap kebutuhan berprioritas Must punya minimal satu uji otomatis.
+- Kata sandi di-hash dengan `bcryptjs`; sesi memakai cookie `httpOnly` `nw_session` berlaku 12 jam.
+- Semua endpoint diperiksa peran di server: `401` tanpa sesi, `403` peran tidak berhak.
+- Semua masukan request divalidasi Zod; konfigurasi produk juga divalidasi Zod.
+- Transaksi pembuatan pesanan Bayar di Awal bersifat atomik sehingga tidak ada pesanan belum lunas yang tersimpan.
+- Tidak ada integrasi payment gateway; QRIS/transfer dicatat manual setelah dana dicek.
+- Pesan galat internal disensor dari kredensial; hanya `{ error, message }` yang dikirim ke klien.
+- Setiap kebutuhan `Must` punya minimal satu uji otomatis bertanda ID kebutuhan.
 
-## 9. Keputusan arsitektur dan risiko
+## 9. Keputusan Arsitektur dan Risiko
 
 | Keputusan | Pilihan | Pertimbangan |
 |---|---|---|
 | Gaya sistem | Monolit modular | Satu deploy, mudah di-debug, cukup untuk skala warung |
-| Skema basis data | Satu skema untuk semua produk | Migrasi sederhana; kolom kosong di sebagian produk dianggap wajar |
-| Pembaruan layar | Polling 5 detik | Sederhana dan memenuhi kebutuhan; bukan real-time sungguhan |
+| Skema basis data | Satu skema untuk semua produk | Satu set migrasi; kolom kosong di sebagian produk dianggap wajar |
+| ORM | Prisma + `@prisma/adapter-pg` | Tipe aman, migrasi bernomor, nested write atomik |
+| Pembayaran Bayar di Awal | Nested `payments.create` dalam `POST /api/orders` | Atomik, mencegah pesanan tanpa pembayaran |
+| Pembaruan layar | Polling 5 detik | Sederhana dan memenuhi `NFR-02`; bukan real-time penuh |
 | Penyajian frontend | Dari server yang sama | Satu link per produk, tanpa CORS |
-| Variabilitas | Konfigurasi JSON, dipilih saat server dijalankan | Memenuhi syarat satu basis kode; mengubah fitur butuh restart |
+| Variabilitas | Konfigurasi JSON dibaca saat startup | Satu basis kode; perubahan fitur butuh restart |
 
 | Risiko | Dampak | Penanganan |
 |---|---|---|
-| Layanan gratis tidur atau berubah aturan | Dosen melihat link lambat atau mati | Tulis catatan di README; uji link beberapa hari sebelum batas pengumpulan |
-| Paket gratis Render tidak mendukung build dengan Dockerfile | Deployment gagal | Pakai runtime Node dengan perintah build dan start yang sama seperti di Dockerfile; cek saat membuat layanan pertama |
-| Konfigurasi tidak valid | Produk gagal berjalan | Validator memberi pesan jelas; CI menguji semua konfigurasi |
-| Kode dan SRS tidak sama | Penilaian keterlacakan buruk | Pakai ID kebutuhan di nama uji, issue, dan pesan commit |
-| Cakupan terlalu besar | Fitur tidak selesai | Kerjakan inti dahulu, lalu fitur variabel satu per satu; tandai yang belum selesai di SRS dan README |
+| Layanan gratis tidur/berubah aturan | Link lambat atau mati saat penilaian | Uji link sebelum batas waktu; catatan di README |
+| Konfigurasi tidak valid | Produk gagal berjalan | Validator dengan pesan jelas; CI menguji semua konfigurasi |
+| Kode dan SRS tidak sinkron | Keterlacakan buruk | ID kebutuhan di uji, commit, dan dokumen; tinjauan berkala |
+| Cakupan terlalu besar | Fitur tidak selesai | Utamakan inti, lalu fitur variabel; status dicatat di `docs/planning/progres.md` |
 
 ## 10. Keterlacakan ke SRS
-
-Setiap modul dikaitkan ke area kebutuhan di SRS. Awalan ID di bawah ini harus disamakan dengan SRS yang final.
 
 | Modul | Fitur | Area kebutuhan | Endpoint utama |
 |---|---|---|---|
 | Autentikasi | Inti | FR-USR | `/api/auth`, `/api/users` |
 | Menu | Inti | FR-MENU | `/api/menu` |
 | Pesanan | Inti | FR-ORD | `/api/orders` |
-| Pembayaran | Inti | FR-PAY | `/api/orders/{id}/payments` |
-| Rekap harian | Inti | FR-REP | `/api/reports/daily` |
-| Konfigurasi | Inti | FR-CFG | `/api/config` |
-| Kategori menu | Opsional | FR-MENU | `/api/categories` |
+| Pembayaran | Inti | FR-PAY | `/api/orders` (Bayar di Awal), `/api/orders/{id}/payments` |
+| Rekap harian | Inti | FR-REP | `/api/reports/daily` (alias `/api/reports/sales`) |
+| Konfigurasi | Inti | FR-CFG | `loadConfig`, `/api/config` |
+| Kategori menu | Opsional | FR-MENU-03 | `/api/categories` |
 | Layar dapur | Opsional | FR-KDS | `/api/kitchen/orders` |
-| Ekspor CSV | Opsional | FR-REP | `/api/reports/orders.csv` |
+| Ekspor CSV | Opsional | FR-REP-03 | `/api/reports/orders.csv` |
 
-Daftar endpoint lengkap, beserta contoh permintaan dan jawabannya, ada di `docs/api`.
+Daftar endpoint lengkap beserta contoh permintaan dan jawabannya ada di [`docs/api/README.md`](../api/README.md).
 
 ## Sumber
 
 - Render. *Deploy for Free*. https://render.com/docs/free (diakses 20 Desember 2026).
 - Neon. *Neon Free plan*. https://neon.com/docs/introduction/free-plan (diakses 20 Desember 2026).
+- Prisma. *Prisma ORM Documentation*. https://www.prisma.io/docs (diakses 26 Desember 2026).

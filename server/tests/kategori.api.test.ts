@@ -1,4 +1,4 @@
-import request from "supertest";
+﻿import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { FakePrisma, akunDummy, buatKontekst } from "./helpers.js";
@@ -114,11 +114,11 @@ describe("FR-MENU-03: kategori menu", () => {
     expect(kasir.status).toBe(403);
   });
 
-  it("FR-MENU-03 & FR-CFG-2: produk tanpa fitur kategori mengembalikan 404 dan menolak categoryId", async () => {
+  it("FR-MENU-03 & FR-CFG-02: produk tanpa fitur kategori mengembalikan 404 dan menolak categoryId", async () => {
     const app = createApp(buatKontekst(fake, "mini.json"));
     const cookiePemilik = await masuk(app, "pemilik@notawarung.test");
 
-    // Endpoint fitur yang tidak aktif tidak didaftarkan sama sekali (FR-CFG-2).
+    // Endpoint fitur yang tidak aktif tidak didaftarkan sama sekali (FR-CFG-02).
     expect((await request(app).get("/api/categories")).status).toBe(404);
     expect((await request(app).get("/api/categories").set("Cookie", cookiePemilik)).status).toBe(
       404

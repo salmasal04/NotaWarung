@@ -1,4 +1,4 @@
-import request from "supertest";
+﻿import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { FakePrisma, akunDummy, buatKontekst } from "./helpers.js";
@@ -12,7 +12,7 @@ const ENV_YANG_DIATUR = [
   "CORS_ORIGIN"
 ];
 
-describe("FR-USR-2 / sesi cookie, HTTPS proxy & CORS", () => {
+describe("FR-USR-02 / sesi cookie, HTTPS proxy & CORS", () => {
   let envAwal: Record<string, string | undefined>;
   let fake: FakePrisma;
 

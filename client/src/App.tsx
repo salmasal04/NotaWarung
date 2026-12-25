@@ -6,7 +6,6 @@ import {
   ambilMenu,
   ambilSesi,
   buatOrder,
-  catatPembayaran,
   formatRupiah,
   login,
   logout,
@@ -279,23 +278,34 @@ export default function App() {
     setMemproses(true);
     setNotifikasi(null);
     try {
+      // FR-PAY-05: pada produk Bayar di Awal, pembayaran dikirim bersama pesanan
+      // sehingga tidak mungkin tersimpan pesanan belum lunas.
       const order = await buatOrder({
         channel: meja ? "DINE_IN" : "TAKEAWAY",
         customerName: namaPelanggan.trim() || undefined,
         ...(meja ? { nomorMeja: meja } : {}),
         ...(telepon ? { nomorTelepon: telepon } : {}),
-        items: cart.map((item) => ({ menuItemId: item.id, quantity: item.qty }))
+        items: cart.map((item) => ({ menuItemId: item.id, quantity: item.qty })),
+        ...(bayarDiAwal
+          ? {
+              payment: {
+                method: METODE_API[metodeBayar],
+                ...(tunaiDiAwal ? { cashReceived: nominalTunai } : {})
+              }
+            }
+          : {})
       });
       let infoKembalian = "";
       if (bayarDiAwal) {
-        const hasil = await catatPembayaran(
-          order.id,
-          METODE_API[metodeBayar],
-          order.total,
-          tunaiDiAwal ? nominalTunai : undefined
-        );
-        setStruk({ order, payment: hasil.payment });
-        if (tunaiDiAwal) infoKembalian = ` Kembalian ${formatRupiah(hasil.change)}.`;
+        const payment = order.payments?.[0];
+        if (payment) {
+          const kembalian =
+            payment.method === "CASH" && payment.cashReceived != null && payment.cashReceived > order.total
+              ? payment.cashReceived - order.total
+              : 0;
+          setStruk({ order, payment });
+          if (tunaiDiAwal) infoKembalian = ` Kembalian ${formatRupiah(kembalian)}.`;
+        }
       }
       setCart([]);
       setNamaPelanggan("");

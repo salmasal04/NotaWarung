@@ -1,5 +1,5 @@
 import type { AppContext } from "../../config/context.js";
-import { jakartaDateTimeString, jakartaDayBounds } from "../../config/waktu.js";
+import { jakartaDayBounds } from "../../config/waktu.js";
 import type { RentangLaporan } from "./reports.schema.js";
 
 type Kanal = "DINE_IN" | "TAKEAWAY" | "DELIVERY";
@@ -24,7 +24,7 @@ export interface OrderLaporan {
 const KANAL: Kanal[] = ["DINE_IN", "TAKEAWAY", "DELIVERY"];
 const METODE: Metode[] = ["CASH", "QRIS", "BANK_TRANSFER"];
 
-// FR-REP-1: pesanan CANCELLED tidak dihitung; FR-REP-2: filter rentang tanggal.
+// FR-REP-01: pesanan CANCELLED tidak dihitung; FR-REP-02: filter rentang tanggal.
 export async function ambilOrderLaporan(
   ctx: AppContext,
   rentang: RentangLaporan
@@ -88,7 +88,7 @@ export async function laporanPenjualan(
   const itemTerlaris = Array.from(perItem.entries())
     .map(([menuItemId, v]) => ({ menuItemId, ...v }))
     .sort((a, b) => b.jumlah - a.jumlah || b.subtotal - a.subtotal || a.nama.localeCompare(b.nama))
-    .slice(0, 3);
+    .slice(0, 5);
 
   return {
     dari: rentang.from,
@@ -99,55 +99,4 @@ export async function laporanPenjualan(
     pendapatanPerKanal: KANAL.map((kanal) => ({ kanal, pendapatan: perKanal.get(kanal) ?? 0 })),
     itemTerlaris
   };
-}
-
-function escapeCsv(nilai: string | number): string {
-  const teks = String(nilai);
-  if (/[",\r\n]/.test(teks)) {
-    return `"${teks.replace(/"/g, '""')}"`;
-  }
-  return teks;
-}
-
-// FR-REP-3: satu baris per item pesanan dalam rentang tanggal.
-export async function eksporPesananCsv(
-  ctx: AppContext,
-  rentang: RentangLaporan
-): Promise<string> {
-  const orders = await ambilOrderLaporan(ctx, rentang);
-  const baris: (string | number)[][] = [
-    [
-      "kode_pesanan",
-      "waktu_pesan",
-      "kanal",
-      "status",
-      "menu",
-      "jumlah",
-      "harga_satuan",
-      "subtotal",
-      "metode_bayar",
-      "total_bayar"
-    ]
-  ];
-
-  for (const order of orders) {
-    const metodeUnik = Array.from(new Set(order.payments.map((p) => p.method))).join(";");
-    const totalBayar = order.payments.reduce((jumlah, p) => jumlah + p.amount, 0);
-    for (const item of order.items) {
-      baris.push([
-        order.code,
-        jakartaDateTimeString(order.createdAt),
-        order.channel,
-        order.status,
-        item.menuItem.name,
-        item.quantity,
-        item.unitPrice,
-        item.quantity * item.unitPrice,
-        metodeUnik,
-        totalBayar
-      ]);
-    }
-  }
-
-  return baris.map((row) => row.map(escapeCsv).join(",")).join("\r\n") + "\r\n";
 }
