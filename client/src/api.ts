@@ -46,6 +46,12 @@ const API_BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
 const urlApi = (rute: string) => `${API_BASE}${rute}`;
 const DASAR_FETCH: RequestInit = { credentials: "include" };
 
+export const METODE_API: Record<MetodeBayarKonfigurasi, "CASH" | "QRIS" | "BANK_TRANSFER"> = {
+  TUNAI: "CASH",
+  QRIS: "QRIS",
+  TRANSFER: "BANK_TRANSFER"
+};
+
 export const formatRupiah = (n: number) =>
   new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -99,6 +105,49 @@ export async function ambilMenu(): Promise<MenuItemApi[]> {
   if (!res.ok) throw new Error("Gagal memuat menu");
   const data = (await res.json()) as { items: MenuItemApi[] };
   return data.items;
+}
+
+export interface OrderDibuat {
+  id: number;
+  code: string;
+  total: number;
+  status: "NEW" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
+}
+
+export async function buatOrder(masukan: {
+  channel: "DINE_IN" | "TAKEAWAY" | "DELIVERY";
+  customerName?: string;
+  items: { menuItemId: number; quantity: number }[];
+}): Promise<OrderDibuat> {
+  const res = await fetch(urlApi("/api/orders"), {
+    ...DASAR_FETCH,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(masukan)
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new Error(data.message ?? "Gagal membuat pesanan");
+  }
+  const data = (await res.json()) as { order: OrderDibuat };
+  return data.order;
+}
+
+export async function catatPembayaran(
+  orderId: number,
+  method: "CASH" | "QRIS" | "BANK_TRANSFER",
+  amount: number
+): Promise<void> {
+  const res = await fetch(urlApi(`/api/orders/${orderId}/payments`), {
+    ...DASAR_FETCH,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ method, amount })
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new Error(data.message ?? "Gagal mencatat pembayaran");
+  }
 }
 
 export async function ambilLaporan(dari: string, sampai: string): Promise<LaporanPenjualan> {

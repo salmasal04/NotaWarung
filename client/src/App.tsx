@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  METODE_API,
   ambilConfig,
   ambilMenu,
   ambilSesi,
+  buatOrder,
+  catatPembayaran,
   formatRupiah,
   login,
   logout,
@@ -75,6 +78,17 @@ const MENU_CONTOH: MenuItem[] = [
   }
 ];
 
+const kanalDariPenanda = (
+  penandaPesanan: ProductConfig["fitur"]["penandaPesanan"],
+  penanda: string
+): "DINE_IN" | "TAKEAWAY" => {
+  const teks = penanda.trim();
+  if (/^\+?\d[\d\s-]{5,}$/.test(teks) && penandaPesanan.includes("NOMOR_TELEPON")) {
+    return "TAKEAWAY";
+  }
+  return penandaPesanan.includes("NOMOR_MEJA") ? "DINE_IN" : "TAKEAWAY";
+};
+
 const ubahKeMenuTampilan = (items: MenuItemApi[]): MenuItem[] =>
   items.map((m) => ({
     id: m.id,
@@ -99,6 +113,11 @@ export default function App() {
   const [metodeBayar, setMetodeBayar] = useState<MetodeBayar>("TUNAI");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [tabAktif, setTabAktif] = useState<"kasir" | "dapur" | "laporan">("kasir");
+  const [memproses, setMemproses] = useState(false);
+  const [notifikasi, setNotifikasi] = useState<{ tipe: "sukses" | "error"; teks: string } | null>(
+    null
+  );
+  const [versiLaporan, setVersiLaporan] = useState(0);
 
   useEffect(() => {
     ambilConfig()
@@ -177,6 +196,34 @@ export default function App() {
     img.dataset.fallbackApplied = "1";
     const warna = item.kategori === "Minuman" ? "#dbeafe" : "#fef3c7";
     img.src = buatPlaceholderSvg(item.nama, warna);
+  };
+
+  const handleProsesPesanan = async () => {
+    if (cart.length === 0 || !config || memproses) return;
+    setMemproses(true);
+    setNotifikasi(null);
+    try {
+      const order = await buatOrder({
+        channel: kanalDariPenanda(config.fitur.penandaPesanan, penanda),
+        customerName: penanda.trim() || undefined,
+        items: cart.map((item) => ({ menuItemId: item.id, quantity: item.qty }))
+      });
+      await catatPembayaran(order.id, METODE_API[metodeBayar], order.total);
+      setCart([]);
+      setPenanda("");
+      setVersiLaporan((v) => v + 1);
+      setNotifikasi({
+        tipe: "sukses",
+        teks: `Pesanan ${order.code} tersimpan & lunas (${formatRupiah(order.total)}).`
+      });
+    } catch (err) {
+      setNotifikasi({
+        tipe: "error",
+        teks: err instanceof Error ? err.message : "Gagal memproses pesanan"
+      });
+    } finally {
+      setMemproses(false);
+    }
   };
 
   const pemilik = staff?.peran.includes("OWNER") ?? false;
@@ -320,12 +367,18 @@ export default function App() {
                 Waktu bayar: {config?.fitur.waktuBayar ?? "DI_AKHIR"}
               </small>
 
+              {notifikasi && (
+                <p className={notifikasi.tipe === "error" ? "error" : "muted"}>
+                  {notifikasi.teks}
+                </p>
+              )}
+
               <button
                 className="cta"
-                disabled={cart.length === 0}
-                onClick={() => alert(`Nota disimpan (${metodeBayar})`)}
+                disabled={cart.length === 0 || memproses}
+                onClick={() => void handleProsesPesanan()}
               >
-                PROSES PESANAN
+                {memproses ? "Memproses..." : "PROSES PESANAN"}
               </button>
             </div>
           </>
@@ -334,7 +387,10 @@ export default function App() {
 
       <main className="catalog">
         {tabAktif === "laporan" && pemilik ? (
-          <LaporanPenjualan eksporCsvAktif={config?.fitur.eksporCsv ?? false} />
+          <LaporanPenjualan
+            eksporCsvAktif={config?.fitur.eksporCsv ?? false}
+            versiMuat={versiLaporan}
+          />
         ) : tabAktif === "dapur" && config?.fitur.layarDapur ? (
           <section className="kitchen-panel">
             <h2>Antrean Dapur</h2>

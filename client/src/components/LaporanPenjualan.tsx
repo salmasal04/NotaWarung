@@ -9,6 +9,7 @@ import {
 
 interface Props {
   eksporCsvAktif: boolean;
+  versiMuat?: number;
 }
 
 const LABEL_KANAL: Record<DataLaporan["pendapatanPerKanal"][number]["kanal"], string> = {
@@ -23,7 +24,7 @@ const LABEL_METODE: Record<DataLaporan["pendapatanPerMetode"][number]["metode"],
   BANK_TRANSFER: "Transfer Bank"
 };
 
-export default function LaporanPenjualan({ eksporCsvAktif }: Props) {
+export default function LaporanPenjualan({ eksporCsvAktif, versiMuat = 0 }: Props) {
   const [dari, setDari] = useState(hariIni());
   const [sampai, setSampai] = useState(hariIni());
   const [laporan, setLaporan] = useState<DataLaporan | null>(null);
@@ -41,7 +42,7 @@ export default function LaporanPenjualan({ eksporCsvAktif }: Props) {
     } finally {
       setMemuat(false);
     }
-  }, [dari, sampai]);
+  }, [dari, sampai, versiMuat]);
 
   useEffect(() => {
     void muat();
