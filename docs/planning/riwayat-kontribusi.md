@@ -11,7 +11,6 @@ Riwayat di bawah diambil dari `git log` repositori publik `https://github.com/sa
 | `57738a5` | 2026-12-25 | feat(reports): tambah laporan penjualan & ekspor CSV (FR-REP-1, FR-REP-2, FR-REP-3, FR-USR-2, FR-CFG-2) |
 | `ca75650` | 2026-12-25 | chore: hentikan pelacakan server/node_modules di indeks Git |
 | `8773d59` | 2026-12-25 | feat(orders-reports): sambungkan kasir ke pembayaran & refresh laporan (FR-REP-1, FR-REP-2, FR-REP-3, FR-USR-2) |
-| Batch 26 Des 2026 | 2026-12-26 | feat: pembayaran atomik Bayar di Awal, 5 menu terlaris, fitur CSV terpisah, loader config robust, 44 uji + coverage 60%, penyelarasan SRS/arsitektur/API/planning/penggunaan AI (FR-PAY-05, FR-REP-01, FR-CFG-01, FR-CFG-02, NFR-08, NFR-09) |
 
 ## Salma Salsabila (`salmasal04` / `Salma Sal`)
 
@@ -22,6 +21,7 @@ Riwayat di bawah diambil dari `git log` repositori publik `https://github.com/sa
 | `0374251` | 2026-12-25 | Lanjut fitur |
 | `5ddbd81` | 2026-12-25 | Merge pull request #1 from salmasal04/feat/auth-spl-variants |
 | `3581f19` | 2026-12-25 | feat: kategori menu, layar dapur, pembatalan pesanan, dan filter status (FR-MENU-03, FR-KDS-01, FR-KDS-02, FR-ORD-03, FR-ORD-05) |
+| `5aee4ca` | 2026-12-26 | feat: pembayaran atomik Bayar di Awal, laporan 5 terlaris, modul CSV, loader config robust, 44 uji + coverage 60%, dan revisi SRS/arsitektur/API/planning/penggunaan AI (FR-PAY-05, FR-REP-01, FR-CFG-01, FR-CFG-02, NFR-08, NFR-09) |
 
 ## Anita Dewi Permani (`10223057`)
 
