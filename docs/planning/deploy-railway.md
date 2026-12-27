@@ -12,32 +12,45 @@ Anita tetap bisa menjadi pihak yang men-deploy lewat salah satu dari dua cara be
 
 1. Salma menambahkan Anita (`anitajaa1`) sebagai collaborator: `Settings → Collaborators → Add people → anitajaa1`.
 2. Salma sebagai owner memasang GitHub App Railway di repositori ini satu kali: buka `https://github.com/apps/railway-app/installations/new` → pilih akun `salmasal04` → **Only select repositories** → centang `salmasal04/NotaWarung` → Install/Authorize.
-3. Anita login ke [railway.com](https://railway.com) dengan akun GitHub-nya sendiri dan menghubungkan GitHub di Railway (pastikan GitHub App Railway sudah diotorisasi untuk akun Anita juga).
+3. Anita login ke [railway.com](https://railway.com) dengan akun GitHub-nya sendiri dan menghubungkan GitHub di Railway.
 4. Anita membuat project dan memilih repositori `salmasal04/NotaWarung`.
 
-Dokumentasi Railway menyebut autodeploy berjalan bila minimal satu anggota project punya akun GitHub terhubung dengan **akses contributor** ke repositori dan GitHub App Railway punya akses ke repositori tersebut; Anita sudah memenuhi akses contributor (Write) dan Salma sudah memasang app-nya. Jika daftar repo tetap tidak muncul untuk Anita, gunakan Opsi B.
+> **Penting (kasus yang sering terjadi):** memasang GitHub App Railway di akun GitHub pribadi Anita (halaman `github.com/settings/installations/...`, pilihan *All repositories*) **tidak** membuat repo milik Salma muncul. Instalasi pada akun pribadi hanya mencakup repositori milik akun itu sendiri, bukan repo orang lain tempat ia menjadi collaborator. Instalasi untuk `NotaWarung` harus dilakukan Salma sebagai owner (langkah 2). Jika setelah itu repo tetap tidak muncul di daftar Railway Anita, hentikan percobaan koneksi GitHub dan langsung gunakan Opsi B — Opsi B tidak memerlukan koneksi GitHub sama sekali.
 
 ### Opsi B — Railway CLI dari komputer Anita (paling pasti)
 
-Cara ini tidak bergantung pada daftar repo di dashboard GitHub/Railway; kode diunggah langsung dari checkout lokal Anita.
+Cara ini tidak bergantung pada daftar repo di dashboard GitHub/Railway; kode diunggah langsung dari checkout lokal Anita. Di PowerShell Windows:
 
-```bash
-# 1) clone repositori (publik, atau lewat akses collaborator)
-git clone https://github.com/salmasal04/NotaWarung.git
-cd NotaWarung
+```powershell
+# 1) clone repositori publik ke folder khusus produk Mini
+cd $HOME\Documents
+git clone https://github.com/salmasal04/NotaWarung.git notawarung-mini
+cd notawarung-mini
 
-# 2) install & login Railway CLI dengan akun Anita
+# 2) install & login Railway CLI dengan akun Railway milik Anita
 npm install -g @railway/cli
 railway login
 
-# 3) buat project (atau gunakan project yang sudah dibuat di dashboard)
-railway init
+# 3) buat project + database + service aplikasi
+railway init --name notawarung-mini
+railway add --database postgres
+railway add --service app
 
-# 4) deploy dari root repo (railway.json menunjuk server/Dockerfile)
-railway up
+# 4) buka dashboard untuk mengisi Variables service "app"
+railway open
 ```
 
-Setelah itu, di dashboard Railway project milik Anita: tambahkan PostgreSQL, isi Variables (bagian 2 langkah 4–5), lalu **Networking → Generate Domain** (port 3000). Jika ada perubahan kode, cukup `railway up` lagi dari root repo (atau hubungkan GitHub App pada Opsi A untuk autodeploy).
+Di dashboard yang terbuka: pilih service `app` → **Variables** → isi `DATABASE_URL` sebagai referensi ke `Postgres.DATABASE_URL` (atau nama service PostgreSQL yang dibuat), `SESSION_SECRET` acak ≥16 karakter, `PRODUCT_CONFIG=mini.json`, `NODE_ENV=production`, `PORT=3000`, `TRUST_PROXY=1`.
+
+```powershell
+# 5) deploy dari root repo (railway.json menunjuk server/Dockerfile)
+railway up
+
+# 6) buat domain publik (port 3000)
+railway domain
+```
+
+Untuk produk Lengkap: clone ke folder terpisah (`notawarung-lengkap`), lalu ulangi dengan `railway init --name notawarung-lengkap`, PostgreSQL baru, `SESSION_SECRET` baru, dan `PRODUCT_CONFIG=lengkap.json`. Jika ada perubahan kode, cukup `git pull` lalu `railway up` lagi dari root repo (atau hubungkan GitHub App pada Opsi A untuk autodeploy).
 
 ### Opsi C — Salma yang deploy (alternatif tercepat)
 
@@ -129,7 +142,7 @@ curl -i -b cookie.txt "https://<domain-lengkap>/api/reports/daily?from=2026-12-2
 
 | Gejala | Penyebab / Solusi |
 |---|---|
-| Repo tidak muncul di Railway untuk Anita | Repo milik akun pribadi Salma dan GitHub App Railway belum dipasang/izin belum diberikan. Salma memasang Railway App untuk repo ini (Opsi A), atau Anita deploy lewat Railway CLI (Opsi B), atau Salma yang deploy (Opsi C). |
+| Repo tidak muncul di Railway untuk Anita | Bisa jadi Railway App terpasang di akun GitHub Anita (hanya mencakup repo milik Anita), bukan di akun Salma; atau keterbatasan integrasi repo akun pribadi. Solusi pasti: pakai Opsi B (Railway CLI `railway up`), yang tidak memerlukan koneksi GitHub. |
 | Ingin Anita punya akses penuh tanpa ketergantungan Salma | Buat GitHub Organization gratis, transfer repo ke organisasi, lalu jadikan Anita owner organisasi. Konsekuensi: URL repo berubah (URL lama diarahkan GitHub) dan link di README/SRS harus diperbarui. |
 | Build gagal `COPY server/... not found` | Root Directory/Railway build context bukan root repo; kosongkan Root Directory dan set Dockerfile Path `server/Dockerfile`. |
 | Container berhenti: `DATABASE_URL wajib diisi` | Variable `DATABASE_URL` belum diisi/direferensikan ke PostgreSQL. |
