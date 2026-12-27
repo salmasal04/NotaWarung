@@ -39,12 +39,12 @@ Berkas ini mencatat ketidaksesuaian yang ditemukan antara SRS, kode, dan dokumen
 
 | Hal | Status | Tindak lanjut |
 |---|---|---|
-| Link live produk dan GitHub About | Belum ada URL publik | Ditangani Anita: deploy Mini + Lengkap (opsional Dapur), isi README dan About |
+| Link live produk dan GitHub About | Belum ada URL publik | Ditangani Anita/Salma: deploy Mini + Lengkap (opsional Dapur) ke Railway sesuai `docs/planning/deploy-railway.md`, isi README dan About |
 | Verifikasi akun demo di lingkungan publik | Menunggu deployment | Dilakukan Anita setelah layanan live |
 | Uji formal NFR-01 (beban), NFR-03 (kegunaan), NFR-04 (responsif perangkat), NFR-11 (gangguan jaringan) | Belum diformalkan | Opsional sebelum batas waktu; catat hasil di `docs/planning/progres.md` |
 | Model pendukung `Outlet`, `DiningTable`, `PointEntry` | Ada di skema, belum punya endpoint | Dinyatakan di SRS bagian 3.5 sebagai disiapkan untuk pengembangan lanjutan |
 | Seed otomatis saat startup aplikasi | Tidak otomatis di aplikasi | Dijalankan oleh layanan `migrasi` pada Docker Compose lokal dan langkah rilis di cloud (`FR-CFG-03`) |
-| Commit kontribusi Anita | Belum ada | Ditambahkan setelah pekerjaan deployment selesai |
+| Commit kontribusi Anita | Sudah ada (Dockerfile, 27 Des) | Tambah commit dokumentasi setelah deployment selesai |
 | `AGENTS.md` aturan lingkungan | Tetap berlaku | Tidak diubah dalam batch ini |
 
 ## 5. Keterlacakan Uji

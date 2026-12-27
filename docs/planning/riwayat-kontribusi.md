@@ -23,9 +23,15 @@ Riwayat di bawah diambil dari `git log` repositori publik `https://github.com/sa
 | `3581f19` | 2026-12-25 | feat: kategori menu, layar dapur, pembatalan pesanan, dan filter status (FR-MENU-03, FR-KDS-01, FR-KDS-02, FR-ORD-03, FR-ORD-05) |
 | `5aee4ca` | 2026-12-26 | feat: pembayaran atomik Bayar di Awal, laporan 5 terlaris, modul CSV, loader config robust, 44 uji + coverage 60%, dan revisi SRS/arsitektur/API/planning/penggunaan AI (FR-PAY-05, FR-REP-01, FR-CFG-01, FR-CFG-02, NFR-08, NFR-09) |
 
-## Anita Dewi Permani (`10223057`)
+## Anita Dewi Permani (`anitajaa1`)
 
-Belum ada commit atas nama Anita di repositori per 26 Desember 2026. Kontribusi yang direncanakan dan sedang berjalan: deployment produk Mini, Lengkap (dan opsional Dapur) ke cloud, penyiapan basis data Neon, verifikasi akun demo publik, pengisian link live di README dan GitHub About, serta commit dokumentasi deployment. Commit Anita akan ditambahkan melalui akun GitHub-nya sendiri (atau dengan atribusi penulis yang sesuai) dan dicatat di berkas ini.
+| Commit | Tanggal | Ringkasan |
+|---|---|---|
+| `9a01ae1` | 2026-12-27 | Simplify npm install commands in Dockerfile |
+| `a771bf7` | 2026-12-27 | Update Dockerfile |
+| `9862d2f` | 2026-12-27 | Optimize npm install with cache in Dockerfile |
+
+Kontribusi 27 Desember 2026 di atas adalah persiapan Dockerfile untuk deployment. Setelah itu Dockerfile diperbaiki agar build multi-stage (server + client) berhasil dan runner menyertakan Prisma CLI + tsx untuk migrasi/seed otomatis (`server/src/app.ts` tidak berubah), ditambah `railway.json` dan panduan `docs/planning/deploy-railway.md`. Kontribusi berikutnya yang masih menunggu: deployment Mini + Lengkap (opsional Dapur) ke Railway/cloud, verifikasi akun demo publik, serta pengisian link live di README dan GitHub About. Commit Anita akan terus dicatat di berkas ini.
 
 ## Cara Memeriksa
 

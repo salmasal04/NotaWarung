@@ -16,7 +16,7 @@ NotaWarung adalah **software product line (SPL)** untuk mencatat pesanan dan pem
 - `docs/diagram-srs/` — diagram model domain dan model fitur (SVG)
 - `docs/arsitektur/arsitektur.md` — arsitektur, teknologi, penerapan variabilitas, dan deployment
 - `docs/arsitektur/diagram/` — diagram komponen, konfigurasi, data, dan deployment (`*.mmd` + `*.png`)
-- `docs/planning/` — rencana iterasi, pembagian tugas, progres, riwayat kontribusi, dan catatan ketidaksesuaian
+- `docs/planning/` — rencana iterasi, pembagian tugas, progres, riwayat kontribusi, panduan deploy (`deploy-railway.md`), dan catatan ketidaksesuaian
 - `docs/api/README.md` — dokumentasi REST API (kontrak, peran, contoh, galat)
 - `docs/api/modul.md` — peta modul server ke kebutuhan dan endpoint
 - `docs/penggunaan-ai/README.md` — proses penggunaan AI, prompt utama, verifikasi, dan refleksi
@@ -151,7 +151,7 @@ Dokumentasi lengkap kontrak, contoh permintaan/jawaban, dan daftar kode galat ad
 
 ### Catatan Cookie, Proxy, dan CORS
 
-- Di balik reverse proxy HTTPS (Render, nginx), `TRUST_PROXY=1` (default) membuat Express membaca `X-Forwarded-Proto` dan menandai cookie `Secure`.
+- Di balik reverse proxy HTTPS (Railway, Render, nginx), `TRUST_PROXY=1` (default) membuat Express membaca `X-Forwarded-Proto` dan menandai cookie `Secure`.
 - Frontend dan API satu origin secara default (Express menyajikan `client/dist`): `COOKIE_SAMESITE=lax`.
 - Jika frontend dan API beda origin, isi `CLIENT_ORIGIN` di server, `COOKIE_SAMESITE=none` (wajib HTTPS), dan `VITE_API_BASE` saat build client.
 - Jika login mengembalikan `401 AUTH_INVALID`, pastikan `npm run db:seed` dijalankan pada `DATABASE_URL` yang sama.
@@ -175,9 +175,11 @@ docker-compose.yml        Lingkungan lokal (db, migrasi, server, client)
 
 ## Deployment
 
-- Target: satu layanan web per produk dari `server/Dockerfile` yang sama dengan `PRODUCT_CONFIG` berbeda, dan satu basis data PostgreSQL (Neon) per produk.
+- Target: satu layanan web per produk dari `server/Dockerfile` yang sama dengan `PRODUCT_CONFIG` berbeda, dan satu basis data PostgreSQL terpisah per produk.
+- `railway.json` sudah disiapkan: Dockerfile `server/Dockerfile`, healthcheck `/api/config`, serta migrasi + seed otomatis sebelum server mulai (`FR-CFG-03`).
+- Langkah rinci deploy (Mini wajib, Lengkap wajib, Dapur opsional), variabel lingkungan, pengaturan akses repositori, dan verifikasi ada di [`docs/planning/deploy-railway.md`](docs/planning/deploy-railway.md).
+- Variabel minimum di layanan: `DATABASE_URL` (referensi PostgreSQL), `SESSION_SECRET` (minimal 16 karakter, berbeda tiap produk), `PRODUCT_CONFIG` (`mini.json` / `lengkap.json` / `dapur.json`), `PORT=3000`.
 - Layanan gratis dapat tertidur saat tidak dipakai sehingga permintaan pertama lebih lambat; hindari pemantau otomatis yang menghabiskan kuota.
-- Variabel lingkungan yang wajib diisi di layanan: `DATABASE_URL`, `SESSION_SECRET` (minimal 16 karakter, berbeda tiap produk), dan `PRODUCT_CONFIG`.
 
 ## Aturan Kolaborasi
 

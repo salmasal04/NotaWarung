@@ -1,6 +1,6 @@
 # Progres NotaWarung
 
-Diperbarui: 26 Desember 2026.
+Diperbarui: 27 Desember 2026.
 
 ## Ringkasan Status
 
@@ -18,7 +18,8 @@ Diperbarui: 26 Desember 2026.
 | Dokumentasi API | Selesai | `docs/api/README.md`, `docs/api/modul.md` |
 | Dokumentasi penggunaan AI | Selesai | `docs/penggunaan-ai/README.md` |
 | README + daftar dokumen | Selesai | `README.md` (link live masih menunggu deployment) |
-| Deployment publik & link live | **Belum selesai** | Ditangani Anita; README dan GitHub About masih menunggu URL publik |
+| Dockerfile + `railway.json` siap deploy | Selesai | Container menjalankan migrasi + seed otomatis; diuji lokal: `/api/config`, seed, dan frontend tersaji; panduan di `docs/planning/deploy-railway.md` |
+| Deployment publik & link live | **Belum selesai** | Anita sudah menambahkan commit Dockerfile (27 Des); deploy Mini + Lengkap (opsional Dapur) ke Railway/cloud belum menghasilkan URL publik |
 | Verifikasi akun demo di lingkungan publik | **Belum selesai** | Menunggu deployment |
 | Uji kegunaan/kinerja formal (NFR-01, NFR-03, NFR-04, NFR-11) | **Belum formal** | Implementasi ada; pengujian lapangan belum dilakukan |
 
@@ -65,8 +66,8 @@ Seluruh 28 kebutuhan fungsional sudah diimplementasikan dan diuji otomatis.
 
 ## Langkah Tersisa Sebelum Pengumpulan
 
-1. Anita men-deploy Mini dan Lengkap (opsional Dapur) dari `server/Dockerfile` dengan `PRODUCT_CONFIG` berbeda dan basis data Neon terpisah, lalu menjalankan migrasi + seed.
-2. Verifikasi login akun demo tiap peran dan perbedaan fitur di link publik.
+1. Salma menambahkan Anita (`anitajaa1`) sebagai kolaborator/admin di GitHub atau men-deploy sendiri dari akun Railway, lalu mengikuti `docs/planning/deploy-railway.md`: deploy Mini dan Lengkap (opsional Dapur) dari `server/Dockerfile` dengan `PRODUCT_CONFIG` berbeda dan PostgreSQL terpisah; migrasi + seed berjalan otomatis saat container mulai.
+2. Verifikasi login akun demo tiap peran dan perbedaan fitur di link publik (`/api/config`, rekap, CSV, layar dapur).
 3. Isi link live di README (bagian Produk dan Konfigurasi) dan GitHub About (Website + Description).
-4. Tambahkan commit kontribusi Anita (mis. catatan deployment/link live) agar riwayat kontribusi semua anggota terlihat.
+4. Tambahkan commit dokumentasi kontribusi Anita setelah link live terisi; perbarui `riwayat-kontribusi.md` dan samakan penyebutan hosting di SRS/arsitektur jika platform final bukan Render/Neon.
 5. (Opsional) Jalankan uji kegunaan/kinerja formal dan catat hasilnya di dokumen ini.
