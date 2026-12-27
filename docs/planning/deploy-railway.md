@@ -2,21 +2,60 @@
 
 Panduan langkah demi langkah untuk tim NotaWarung. Target minimal: **dua produk publik** (Mini dan Lengkap) dengan basis data terpisah. Produk Dapur boleh ditambahkan sebagai produk ketiga.
 
-> Catatan akses: repositori dimiliki akun GitHub `salmasal04`. Railway hanya menampilkan repositori yang dapat diakses akun GitHub yang login (umumnya butuh izin admin pada repositori). Karena itu ada dua opsi:
-> 1. **Salma men-deploy sendiri** dari akun Railway-nya (paling cepat), atau
-> 2. Salma menambahkan Anita (`anitajaa1`) sebagai kolaborator di GitHub: `Settings → Collaborators → Add people → anitajaa1`, lalu beri akses repositori ke GitHub App Railway. Jika Railway tetap tidak menampilkan repo, beri peran Admin atau deploy dari akun Salma.
+## 0. Akses Repositori dan Siapa yang Bisa Deploy
+
+Repositori `salmasal04/NotaWarung` adalah repositori akun pribadi GitHub. Pada akun pribadi, GitHub hanya mengenal dua peran: **Owner** (`salmasal04`) dan **Collaborator** (akses tulis/`Write`, bukan Admin). Jadi Anita tidak bisa dijadikan Admin di repositori ini.
+
+Anita tetap bisa menjadi pihak yang men-deploy lewat salah satu dari dua cara berikut:
+
+### Opsi A — GitHub App + kolaborator (autodeploy)
+
+1. Salma menambahkan Anita (`anitajaa1`) sebagai collaborator: `Settings → Collaborators → Add people → anitajaa1`.
+2. Salma sebagai owner memasang GitHub App Railway di repositori ini satu kali: buka `https://github.com/apps/railway-app/installations/new` → pilih akun `salmasal04` → **Only select repositories** → centang `salmasal04/NotaWarung` → Install/Authorize.
+3. Anita login ke [railway.com](https://railway.com) dengan akun GitHub-nya sendiri dan menghubungkan GitHub di Railway (pastikan GitHub App Railway sudah diotorisasi untuk akun Anita juga).
+4. Anita membuat project dan memilih repositori `salmasal04/NotaWarung`.
+
+Dokumentasi Railway menyebut autodeploy berjalan bila minimal satu anggota project punya akun GitHub terhubung dengan **akses contributor** ke repositori dan GitHub App Railway punya akses ke repositori tersebut; Anita sudah memenuhi akses contributor (Write) dan Salma sudah memasang app-nya. Jika daftar repo tetap tidak muncul untuk Anita, gunakan Opsi B.
+
+### Opsi B — Railway CLI dari komputer Anita (paling pasti)
+
+Cara ini tidak bergantung pada daftar repo di dashboard GitHub/Railway; kode diunggah langsung dari checkout lokal Anita.
+
+```bash
+# 1) clone repositori (publik, atau lewat akses collaborator)
+git clone https://github.com/salmasal04/NotaWarung.git
+cd NotaWarung
+
+# 2) install & login Railway CLI dengan akun Anita
+npm install -g @railway/cli
+railway login
+
+# 3) buat project (atau gunakan project yang sudah dibuat di dashboard)
+railway init
+
+# 4) deploy dari root repo (railway.json menunjuk server/Dockerfile)
+railway up
+```
+
+Setelah itu, di dashboard Railway project milik Anita: tambahkan PostgreSQL, isi Variables (bagian 2 langkah 4–5), lalu **Networking → Generate Domain** (port 3000). Jika ada perubahan kode, cukup `railway up` lagi dari root repo (atau hubungkan GitHub App pada Opsi A untuk autodeploy).
+
+### Opsi C — Salma yang deploy (alternatif tercepat)
+
+Salma login Railway dengan akun GitHub `salmasal04`, lalu mengikuti langkah di bawah. Ini tidak mengubah aturan proyek, hanya pelaksana deployment.
+
+> Ketiga opsi menghasilkan repositori dan basis kode yang sama. Yang dilaporkan di README/riwayat kontribusi adalah kontribusi nyata masing-masing anggota.
 
 ## 1. Prasyarat
 
 - Repositori `https://github.com/salmasal04/NotaWarung` sudah berisi `railway.json` dan `server/Dockerfile` terbaru (container menjalankan migrasi + seed otomatis sebelum server mulai).
-- Akun Railway (login dengan GitHub) dan sudah terhubung ke repositori.
+- Akun Railway (login dengan GitHub) dan project Railway untuk produk tersebut.
 - Tidak perlu menaruh `.env` atau kredensial di repositori; semua rahasia diisi di dashboard Railway.
 
 ## 2. Deploy Produk Mini
 
 1. Buka [railway.com](https://railway.com) → login dengan GitHub.
-2. **New Project** → **Deploy from GitHub repo** → pilih `salmasal04/NotaWarung`.
-   - Jika repo tidak muncul: atur akses GitHub App Railway (`GitHub Settings → Applications → Railway → Configure → Repository access`) atau tambahkan Anita sebagai kolaborator/admin.
+2. **New Project** → **Deploy from GitHub repo** → pilih `salmasal04/NotaWarung` (atau `railway init` + `railway up` sesuai Opsi B).
+   - Jika repo tidak muncul di daftar Anita: Salma perlu memasang GitHub App Railway untuk repo ini (Opsi A langkah 2), atau gunakan Opsi B.
 3. Setelah service dibuat, buka **Settings → Build**:
    - Builder: `Dockerfile` (terdeteksi dari `railway.json`).
    - Dockerfile Path: `server/Dockerfile`.
@@ -35,7 +74,7 @@ Panduan langkah demi langkah untuk tim NotaWarung. Target minimal: **dua produk 
 
 6. **Settings → Networking → Public Networking → Generate Domain**. Buka port/target `3000` bila diminta. Salin URL publik, misalnya `https://notawarung-mini-production.up.railway.app`.
 7. Buka **Deployments → View Logs** untuk memastikan urutan ini terjadi:
-   - `Prisma migrations ... No pending migrations` / migrasi diterapkan,
+   - migrasi Prisma diterapkan,
    - `[NotaWarung] Seed selesai: akun demo, menu, meja, dan data contoh siap.`,
    - `[NotaWarung] NotaWarung Mini berjalan di port 3000`.
 8. Uji cepat:
@@ -48,7 +87,7 @@ Panduan langkah demi langkah untuk tim NotaWarung. Target minimal: **dua produk 
 
 Buat **project terpisah** (disarankan) agar basis data dan environment tidak tercampur:
 
-1. **New Project** → **Deploy from GitHub repo** → pilih repo yang sama.
+1. **New Project** → **Deploy from GitHub repo** → pilih repo yang sama (atau Opsi B `railway init` + `railway up` di project baru).
 2. Settings Build: Dockerfile Path `server/Dockerfile`, root kosong.
 3. Tambahkan **PostgreSQL** baru di project tersebut.
 4. Variables: `DATABASE_URL` = referensi `Postgres.DATABASE_URL`, `SESSION_SECRET` acak baru (berbeda dari Mini), `PRODUCT_CONFIG=lengkap.json`, `NODE_ENV=production`, `PORT=3000`, `TRUST_PROXY=1`.
@@ -82,7 +121,7 @@ curl -i -b cookie.txt "https://<domain-lengkap>/api/reports/daily?from=2026-12-2
 1. Isi link live di `README.md` (bagian **Produk dan Konfigurasi**, beserta nama konfigurasi `mini.json` / `lengkap.json` / `dapur.json`) dan di **GitHub About**:
    - Kolom **Website**: URL produk Mini (atau produk pertama yang live).
    - Kolom **Description**: sebutkan nama produk + URL semua produk live, mis. `Mini (mini.json): https://... | Lengkap (lengkap.json): https://...`.
-2. Perbarui `docs/planning/progres.md` (status deployment selesai) dan `docs/planning/riwayat-kontribusi.md`.
+2. Perbarui `docs/planning/progres.md` dan `docs/planning/riwayat-kontribusi.md`.
 3. Jika platform final adalah Railway, samakan penyebutan hosting di `docs/SRS_NotaWarung.md.txt` → regenerasi `docs/SRS.pdf`, `docs/arsitektur/arsitektur.md`, dan diagram deployment (`docs/arsitektur/diagram/deployment.mmd` → render PNG).
 4. Commit dan push perubahan dokumentasi.
 
@@ -90,11 +129,12 @@ curl -i -b cookie.txt "https://<domain-lengkap>/api/reports/daily?from=2026-12-2
 
 | Gejala | Penyebab / Solusi |
 |---|---|
-| Repo tidak muncul di Railway | Akun GitHub belum diberi akses ke repo/app Railway; tambahkan kolaborator admin atau deploy dari akun pemilik repo (`salmasal04`). |
+| Repo tidak muncul di Railway untuk Anita | Repo milik akun pribadi Salma dan GitHub App Railway belum dipasang/izin belum diberikan. Salma memasang Railway App untuk repo ini (Opsi A), atau Anita deploy lewat Railway CLI (Opsi B), atau Salma yang deploy (Opsi C). |
+| Ingin Anita punya akses penuh tanpa ketergantungan Salma | Buat GitHub Organization gratis, transfer repo ke organisasi, lalu jadikan Anita owner organisasi. Konsekuensi: URL repo berubah (URL lama diarahkan GitHub) dan link di README/SRS harus diperbarui. |
 | Build gagal `COPY server/... not found` | Root Directory/Railway build context bukan root repo; kosongkan Root Directory dan set Dockerfile Path `server/Dockerfile`. |
 | Container berhenti: `DATABASE_URL wajib diisi` | Variable `DATABASE_URL` belum diisi/direferensikan ke PostgreSQL. |
 | Container berhenti: `SESSION_SECRET wajib diisi (minimal 16 karakter)` | Tambahkan `SESSION_SECRET` minimal 16 karakter. |
-| Build npm gagal karena jaringan | Dockerfile sudah memakai retry/timeout; klik **Redeploy**. |
+| Build npm gagal karena jaringan | Dockerfile sudah memakai retry/timeout; klik **Redeploy** atau ulangi `railway up`. |
 | Login 401 `AUTH_INVALID` | Seed belum jalan atau basis data bukan milik layanan ini; cek log `db:seed` dan pastikan `DATABASE_URL` benar. |
 | Link terbuka lama | Paket gratis dapat menidurkan layanan; tunggu ±1 menit lalu muat ulang. |
 | Railway meminta verifikasi/pembayaran dan tidak bisa dipakai | Alternatif: Render Web Service (Dockerfile `server/Dockerfile`, root repo) + PostgreSQL Neon, atau layanan cloud lain yang mendukung Docker; sesuaikan dokumentasi hosting. |
