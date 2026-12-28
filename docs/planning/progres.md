@@ -19,9 +19,9 @@ Diperbarui: 28 Desember 2026.
 | Dokumentasi penggunaan AI | Selesai | `docs/penggunaan-ai/README.md` |
 | README + daftar dokumen | Selesai | `README.md` (link live Mini & Lengkap sudah terisi; Dapur opsional belum di-deploy) |
 | Dockerfile + `railway.json` siap deploy | Selesai | Container menjalankan migrasi + seed otomatis sejak `b96b9e5`; panduan di `docs/planning/deploy-railway.md` |
-| Deployment publik & link live | **Selesai untuk Mini & Lengkap** | Mini: https://app-production-7a9d3848.up.railway.app · Lengkap: https://notawarung-production.up.railway.app (masing-masing 1 web service + PostgreSQL Railway + domain HTTPS). Dapur opsional belum di-deploy; GitHub About masih menunggu owner repo |
+| Deployment publik & link live | **Selesai untuk Mini & Lengkap** | Mini: https://app-production-7a9d3848.up.railway.app · Lengkap: https://notawarung-production.up.railway.app (masing-masing 1 web service + PostgreSQL Railway + domain HTTPS). Dapur opsional belum di-deploy; GitHub About (Website + Description) sudah diisi owner repo (28 Des 2026) |
 | Verifikasi akun demo di lingkungan publik | **Selesai** | 28 Des 2026: login 3 peran (`OWNER`/`CASHIER`/`KITCHEN`) `200`, `403` pada `/api/users` & rekap untuk `CASHIER`/`KITCHEN`, `200` fitur opsional di Lengkap dan `404` di Mini |
-| Uji kegunaan/kinerja formal (NFR-01, NFR-03, NFR-04, NFR-11) | **Belum formal** | Implementasi ada; pengujian lapangan belum dilakukan |
+| Uji kegunaan/kinerja formal (NFR-01, NFR-03, NFR-04, NFR-11) | **Ditunda/tidak dilakukan** | Implementasi ada; pengujian lapangan tidak dijalankan karena pertimbangan masa kredit Railway (28 Des 2026) |
 
 ## Status Kebutuhan Fungsional
 
@@ -61,13 +61,13 @@ Seluruh 28 kebutuhan fungsional sudah diimplementasikan dan diuji otomatis.
 | NFR-07 (rupiah bulat, total di server) | Terpenuhi | Total dihitung di service; `unitPrice` disalin |
 | NFR-08 (modul fitur terpisah) | Terpenuhi | `features/kategori-menu`, `layar-dapur`, `ekspor-csv` |
 | NFR-09 (uji tiap Must, coverage ≥60%) | Terpenuhi | 44 uji, coverage ±88%, ambang di `vitest.config.ts`, CI matriks |
-| NFR-10 (deploy otomatis, satu perintah lokal) | Sebagian | Lokal: `docker compose up` & `railway up` berhasil; GitHub App Railway sudah dipasang owner repo di `salmasal04/NotaWarung` (28 Des 2026), tetapi koneksi auto-deploy project live di akun Railway Anita belum terverifikasi |
+| NFR-10 (deploy otomatis, satu perintah lokal) | Sebagian | Lokal: `docker compose up` & `railway up` berhasil; GitHub App Railway sudah dipasang owner repo di `salmasal04/NotaWarung` (28 Des 2026); Anita akan mengecek koneksi auto-deploy project live di akunnya pada 29 Des 2026 |
 | NFR-11 (form tidak hilang saat galat jaringan) | Perlu uji formal | Form mempertahankan keranjang saat permintaan gagal; belum diuji dengan pembatasan jaringan |
 
 ## Langkah Tersisa Sebelum Pengumpulan
 
 1. ✅ Deploy Mini (`mini.json`) dan Lengkap (`lengkap.json`) selesai dengan PostgreSQL terpisah; migrasi + seed berjalan otomatis saat container mulai (`b96b9e5`).
 2. ✅ Verifikasi login akun demo tiap peran dan perbedaan fitur di link publik (`/api/config`, rekap, CSV, layar dapur).
-3. ✅ Link live sudah terisi di `README.md`; **GitHub About (Website + Description) masih perlu diisi Salma** sebagai owner repo (`anitajaa1` hanya kolaborator).
+3. ✅ Link live sudah terisi di `README.md`; GitHub About (Website + Description) sudah diisi Salma sebagai owner repo (28 Des 2026).
 4. ✅ Penyelarasan hosting SRS/arsitektur/diagram ke Railway sudah dilakukan (versi SRS 1.2, 28 Des 2026) setelah persetujuan tim.
-5. (Opsional) Hubungkan/verifikasi GitHub App Railway pada project live akun Anita agar auto-deploy aktif; deploy Dapur; dan jalankan uji kegunaan/kinerja formal (NFR-01/03/04/11).
+5. Auto-deploy: Anita akan mengecek koneksi GitHub App Railway pada project live akunnya (29 Des 2026). Deploy Dapur dan uji kegunaan/kinerja formal (NFR-01/03/04/11) ditunda/tidak dilakukan karena pertimbangan masa kredit Railway.
