@@ -2,6 +2,8 @@
 
 Panduan langkah demi langkah untuk tim NotaWarung. Target minimal: **dua produk publik** (Mini dan Lengkap) dengan basis data terpisah. Produk Dapur boleh ditambahkan sebagai produk ketiga.
 
+> **Status aktual 28 Desember 2026:** Mini (`mini.json`) live di https://app-production-7a9d3848.up.railway.app dan Lengkap (`lengkap.json`) live di https://notawarung-production.up.railway.app, masing-masing dengan PostgreSQL Railway sendiri. Auto-deploy GitHub masih menunggu pemasangan GitHub App Railway oleh owner repo (`NO_INSTALLATION`); sampai terpasang, pembaruan dilakukan lewat `railway up` atau redeploy manual.
+
 ## 0. Akses Repositori dan Siapa yang Bisa Deploy
 
 Repositori `salmasal04/NotaWarung` adalah repositori akun pribadi GitHub. Pada akun pribadi, GitHub hanya mengenal dua peran: **Owner** (`salmasal04`) dan **Collaborator** (akses tulis/`Write`, bukan Admin). Jadi Anita tidak bisa dijadikan Admin di repositori ini.

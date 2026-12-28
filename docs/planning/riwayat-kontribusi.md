@@ -30,8 +30,9 @@ Riwayat di bawah diambil dari `git log` repositori publik `https://github.com/sa
 | `9a01ae1` | 2026-12-27 | Simplify npm install commands in Dockerfile |
 | `a771bf7` | 2026-12-27 | Update Dockerfile |
 | `9862d2f` | 2026-12-27 | Optimize npm install with cache in Dockerfile |
+| `b96b9e5` | 2026-12-27 | fix(deploy): sesuaikan Dockerfile & startCommand untuk Railway (NFR-10, FR-CFG-03) — identitas author `Anitt17`, di-push dengan akun kolaborator `anitajaa1` |
 
-Kontribusi 27 Desember 2026 di atas adalah persiapan Dockerfile untuk deployment. Setelah itu Dockerfile diperbaiki agar build multi-stage (server + client) berhasil dan runner menyertakan Prisma CLI + tsx untuk migrasi/seed otomatis (`server/src/app.ts` tidak berubah), ditambah `railway.json` dan panduan `docs/planning/deploy-railway.md`. Kontribusi berikutnya yang masih menunggu: deployment Mini + Lengkap (opsional Dapur) ke Railway/cloud, verifikasi akun demo publik, serta pengisian link live di README dan GitHub About. Commit Anita akan terus dicatat di berkas ini.
+Kontribusi 27 Desember 2026 di atas adalah persiapan dan perbaikan Dockerfile agar build multi-stage (server + client) berhasil dan runner menyertakan Prisma CLI + tsx untuk migrasi/seed otomatis (`server/src/app.ts` tidak berubah), ditambah `railway.json` dan panduan `docs/planning/deploy-railway.md`. Pada 28 Desember 2026, Mini dan Lengkap sudah di-deploy serta diverifikasi publik; link live sudah dicantumkan di README, sedangkan GitHub About masih menunggu Salma sebagai owner repo. Commit Anita akan terus dicatat di berkas ini.
 
 ## Cara Memeriksa
 

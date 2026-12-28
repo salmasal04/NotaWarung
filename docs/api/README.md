@@ -24,23 +24,22 @@ Respons `200`:
 
 ```json
 {
-  "user": {
+  "staff": {
     "id": 2,
-    "name": "Kasir Demo",
+    "nama": "Kasir Demo",
     "email": "kasir@notawarung.test",
-    "roles": ["CASHIER"],
-    "active": true
+    "peran": ["CASHIER"]
   }
 }
 ```
 
-`POST /api/auth/logout` menghapus cookie sesi. `GET /api/auth/me` mengembalikan data pengguna yang sedang login.
+`POST /api/auth/logout` menghapus cookie sesi. `GET /api/auth/me` mengembalikan bentuk `{ "staff": { id, nama, email, peran } }` untuk sesi yang sedang login.
 
 ## Endpoint Publik
 
 | Metode | Path | Respons |
 |---|---|---|
-| `POST` | `/api/auth/login` | `200 { user }` atau `401 AUTH_INVALID` |
+| `POST` | `/api/auth/login` | `200 { staff }` atau `401 AUTH_INVALID` |
 | `GET` | `/api/config` | `200 { produk, fitur }` — nama produk dan flag fitur aktif |
 
 ## Menu (`/api/menu`)

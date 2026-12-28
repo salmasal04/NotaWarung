@@ -1,6 +1,6 @@
 # Progres NotaWarung
 
-Diperbarui: 27 Desember 2026.
+Diperbarui: 28 Desember 2026.
 
 ## Ringkasan Status
 
@@ -17,10 +17,10 @@ Diperbarui: 27 Desember 2026.
 | Arsitektur + diagram | Selesai | `docs/arsitektur/arsitektur.md`, `docs/arsitektur/diagram/*.png` |
 | Dokumentasi API | Selesai | `docs/api/README.md`, `docs/api/modul.md` |
 | Dokumentasi penggunaan AI | Selesai | `docs/penggunaan-ai/README.md` |
-| README + daftar dokumen | Selesai | `README.md` (link live masih menunggu deployment) |
-| Dockerfile + `railway.json` siap deploy | Selesai | Container menjalankan migrasi + seed otomatis; diuji lokal: `/api/config`, seed, dan frontend tersaji; panduan di `docs/planning/deploy-railway.md` |
-| Deployment publik & link live | **Belum selesai** | Anita sudah menambahkan commit Dockerfile (27 Des); deploy Mini + Lengkap (opsional Dapur) ke Railway/cloud belum menghasilkan URL publik |
-| Verifikasi akun demo di lingkungan publik | **Belum selesai** | Menunggu deployment |
+| README + daftar dokumen | Selesai | `README.md` (link live Mini & Lengkap sudah terisi; Dapur opsional belum di-deploy) |
+| Dockerfile + `railway.json` siap deploy | Selesai | Container menjalankan migrasi + seed otomatis sejak `b96b9e5`; panduan di `docs/planning/deploy-railway.md` |
+| Deployment publik & link live | **Selesai untuk Mini & Lengkap** | Mini: https://app-production-7a9d3848.up.railway.app · Lengkap: https://notawarung-production.up.railway.app (masing-masing 1 web service + PostgreSQL Railway + domain HTTPS). Dapur opsional belum di-deploy; GitHub About masih menunggu owner repo |
+| Verifikasi akun demo di lingkungan publik | **Selesai** | 28 Des 2026: login 3 peran (`OWNER`/`CASHIER`/`KITCHEN`) `200`, `403` pada `/api/users` & rekap untuk `CASHIER`/`KITCHEN`, `200` fitur opsional di Lengkap dan `404` di Mini |
 | Uji kegunaan/kinerja formal (NFR-01, NFR-03, NFR-04, NFR-11) | **Belum formal** | Implementasi ada; pengujian lapangan belum dilakukan |
 
 ## Status Kebutuhan Fungsional
@@ -61,13 +61,13 @@ Seluruh 28 kebutuhan fungsional sudah diimplementasikan dan diuji otomatis.
 | NFR-07 (rupiah bulat, total di server) | Terpenuhi | Total dihitung di service; `unitPrice` disalin |
 | NFR-08 (modul fitur terpisah) | Terpenuhi | `features/kategori-menu`, `layar-dapur`, `ekspor-csv` |
 | NFR-09 (uji tiap Must, coverage ≥60%) | Terpenuhi | 44 uji, coverage ±88%, ambang di `vitest.config.ts`, CI matriks |
-| NFR-10 (deploy otomatis, satu perintah lokal) | Sebagian | Lokal: `docker compose up` berhasil; deploy cloud menunggu Anita |
+| NFR-10 (deploy otomatis, satu perintah lokal) | Sebagian | Lokal: `docker compose up` & `railway up` berhasil; cloud auto-deploy GitHub belum aktif (`NO_INSTALLATION` — GitHub App Railway perlu dipasang owner repo) |
 | NFR-11 (form tidak hilang saat galat jaringan) | Perlu uji formal | Form mempertahankan keranjang saat permintaan gagal; belum diuji dengan pembatasan jaringan |
 
 ## Langkah Tersisa Sebelum Pengumpulan
 
-1. Salma menambahkan Anita (`anitajaa1`) sebagai kolaborator/admin di GitHub atau men-deploy sendiri dari akun Railway, lalu mengikuti `docs/planning/deploy-railway.md`: deploy Mini dan Lengkap (opsional Dapur) dari `server/Dockerfile` dengan `PRODUCT_CONFIG` berbeda dan PostgreSQL terpisah; migrasi + seed berjalan otomatis saat container mulai.
-2. Verifikasi login akun demo tiap peran dan perbedaan fitur di link publik (`/api/config`, rekap, CSV, layar dapur).
-3. Isi link live di README (bagian Produk dan Konfigurasi) dan GitHub About (Website + Description).
-4. Tambahkan commit dokumentasi kontribusi Anita setelah link live terisi; perbarui `riwayat-kontribusi.md` dan samakan penyebutan hosting di SRS/arsitektur jika platform final bukan Render/Neon.
-5. (Opsional) Jalankan uji kegunaan/kinerja formal dan catat hasilnya di dokumen ini.
+1. ✅ Deploy Mini (`mini.json`) dan Lengkap (`lengkap.json`) selesai dengan PostgreSQL terpisah; migrasi + seed berjalan otomatis saat container mulai (`b96b9e5`).
+2. ✅ Verifikasi login akun demo tiap peran dan perbedaan fitur di link publik (`/api/config`, rekap, CSV, layar dapur).
+3. ✅ Link live sudah terisi di `README.md`; **GitHub About (Website + Description) masih perlu diisi Salma** sebagai owner repo (`anitajaa1` hanya kolaborator).
+4. Perbarui `riwayat-kontribusi.md` (sudah), lalu commit/push perubahan dokumentasi bila disetujui tim; samakan penyebutan hosting di SRS/arsitektur dengan Railway **hanya setelah persetujuan tim** (`AGENTS.md` aturan 2).
+5. (Opsional) Pasang GitHub App Railway pada `salmasal04/NotaWarung` untuk mengaktifkan auto-deploy, deploy Dapur, dan jalankan uji kegunaan/kinerja formal (NFR-01/03/04/11).

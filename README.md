@@ -26,11 +26,11 @@ NotaWarung adalah **software product line (SPL)** untuk mencatat pesanan dan pem
 
 | Produk | Berkas konfigurasi | Fitur utama | Link live |
 |---|---|---|---|
-| NotaWarung Mini | `mini.json` | Makan di tempat, nomor meja, tunai, bayar di akhir, tanpa kategori/layar dapur/CSV | *(menunggu URL deployment — diisi setelah layanan publik tersedia)* |
-| NotaWarung Dapur | `dapur.json` | Kategori menu, nomor telepon, layar dapur, tunai + QRIS, bayar di awal, tanpa CSV | *(menunggu URL deployment — diisi setelah layanan publik tersedia)* |
-| NotaWarung Lengkap | `lengkap.json` | Semua kanal & metode bayar, kategori, nomor meja + telepon, layar dapur, bayar di akhir, ekspor CSV | *(menunggu URL deployment — diisi setelah layanan publik tersedia)* |
+| NotaWarung Mini | `mini.json` | Makan di tempat, nomor meja, tunai, bayar di akhir, tanpa kategori/layar dapur/CSV | https://app-production-7a9d3848.up.railway.app |
+| NotaWarung Dapur | `dapur.json` | Kategori menu, nomor telepon, layar dapur, tunai + QRIS, bayar di awal, tanpa CSV | *(opsional, belum di-deploy)* |
+| NotaWarung Lengkap | `lengkap.json` | Semua kanal & metode bayar, kategori, nomor meja + telepon, layar dapur, bayar di akhir, ekspor CSV | https://notawarung-production.up.railway.app |
 
-> Minimal dua produk wajib di-deploy publik (Mini dan Lengkap). Link live setiap produk yang tersedia juga dicantumkan di bagian **About** repositori GitHub. Lihat `docs/planning/progres.md` untuk status terbaru.
+> Dua produk wajib sudah live (Mini dan Lengkap). Link live juga perlu dicantumkan di bagian **About** repositori GitHub oleh owner repo. Lihat `docs/planning/progres.md` untuk status terbaru.
 
 ## Akun Demo (dari `npm run db:seed`)
 

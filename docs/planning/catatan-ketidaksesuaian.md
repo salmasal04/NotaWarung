@@ -39,12 +39,13 @@ Berkas ini mencatat ketidaksesuaian yang ditemukan antara SRS, kode, dan dokumen
 
 | Hal | Status | Tindak lanjut |
 |---|---|---|
-| Link live produk dan GitHub About | Belum ada URL publik | Ditangani Anita/Salma: deploy Mini + Lengkap (opsional Dapur) ke Railway sesuai `docs/planning/deploy-railway.md`, isi README dan About |
-| Verifikasi akun demo di lingkungan publik | Menunggu deployment | Dilakukan Anita setelah layanan live |
+| Link live produk dan GitHub About | Mini & Lengkap sudah live di README; **GitHub About masih kosong** | Salma (owner repo) mengisi Website/Description di GitHub About dengan URL Mini & Lengkap (`anitajaa1` hanya kolaborator, tidak punya izin admin) |
+| Verifikasi akun demo di lingkungan publik | **Selesai** (28 Des 2026) | Login 3 peran (`OWNER`/`CASHIER`/`KITCHEN`) dan hak akses 401/403 serta 404 fitur nonaktif terverifikasi di Mini & Lengkap |
 | Uji formal NFR-01 (beban), NFR-03 (kegunaan), NFR-04 (responsif perangkat), NFR-11 (gangguan jaringan) | Belum diformalkan | Opsional sebelum batas waktu; catat hasil di `docs/planning/progres.md` |
 | Model pendukung `Outlet`, `DiningTable`, `PointEntry` | Ada di skema, belum punya endpoint | Dinyatakan di SRS bagian 3.5 sebagai disiapkan untuk pengembangan lanjutan |
-| Seed otomatis saat startup aplikasi | Tidak otomatis di aplikasi | Dijalankan oleh layanan `migrasi` pada Docker Compose lokal dan langkah rilis di cloud (`FR-CFG-03`) |
-| Commit kontribusi Anita | Sudah ada (Dockerfile, 27 Des) | Tambah commit dokumentasi setelah deployment selesai |
+| Seed otomatis saat startup aplikasi | **Sudah otomatis sejak `b96b9e5`** | `CMD` `server/Dockerfile` menjalankan migrasi + `npm run db:seed` sebelum server (`FR-CFG-03`); pada Docker Compose lokal tetap ada layanan `migrasi` |
+| Auto-deploy Railway (NFR-10) | **Belum aktif** | `serviceInstanceAutoDeployStatus` = `NO_INSTALLATION` untuk Mini & Lengkap; Salma perlu memasang GitHub App Railway pada `salmasal04/NotaWarung` (lihat `docs/planning/deploy-railway.md` Opsi A) |
+| Commit kontribusi Anita | Sudah ada (`b96b9e5`, Dockerfile & startCommand, 27 Des) | Perubahan dokumentasi live 28 Des ada di working tree lokal; belum di-commit/push |
 | `AGENTS.md` aturan lingkungan | Tetap berlaku | Tidak diubah dalam batch ini |
 
 ## 5. Keterlacakan Uji
