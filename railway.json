@@ -5,7 +5,7 @@
     "dockerfilePath": "server/Dockerfile"
   },
   "deploy": {
-    "startCommand": "cd /app/server && npm run db:migrate && npm run db:seed && node dist/app.js",
+    "startCommand": "sh -c \"npm run db:migrate && npm run db:seed && node dist/app.js\"",
     "healthcheckPath": "/api/config",
     "healthcheckTimeout": 120,
     "restartPolicyType": "ON_FAILURE",
