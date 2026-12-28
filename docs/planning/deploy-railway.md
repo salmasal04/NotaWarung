@@ -2,7 +2,7 @@
 
 Panduan langkah demi langkah untuk tim NotaWarung. Target minimal: **dua produk publik** (Mini dan Lengkap) dengan basis data terpisah. Produk Dapur boleh ditambahkan sebagai produk ketiga.
 
-> **Status aktual 28 Desember 2026:** Mini (`mini.json`) live di https://app-production-7a9d3848.up.railway.app dan Lengkap (`lengkap.json`) live di https://notawarung-production.up.railway.app, masing-masing dengan PostgreSQL Railway sendiri. Auto-deploy GitHub masih menunggu pemasangan GitHub App Railway oleh owner repo (`NO_INSTALLATION`); sampai terpasang, pembaruan dilakukan lewat `railway up` atau redeploy manual.
+> **Status aktual 28 Desember 2026:** Mini (`mini.json`) live di https://app-production-7a9d3848.up.railway.app dan Lengkap (`lengkap.json`) live di https://notawarung-production.up.railway.app, masing-masing dengan PostgreSQL Railway sendiri. GitHub App Railway sudah dipasang owner repo di `salmasal04/NotaWarung`; project live di akun Railway Anita masih perlu dihubungkan/diverifikasi agar push `main` memicu deploy otomatis. Sampai itu terverifikasi, pembaruan dilakukan lewat `railway up` atau redeploy manual.
 
 ## 0. Akses Repositori dan Siapa yang Bisa Deploy
 
@@ -137,7 +137,7 @@ curl -i -b cookie.txt "https://<domain-lengkap>/api/reports/daily?from=2026-12-2
    - Kolom **Website**: URL produk Mini (atau produk pertama yang live).
    - Kolom **Description**: sebutkan nama produk + URL semua produk live, mis. `Mini (mini.json): https://... | Lengkap (lengkap.json): https://...`.
 2. Perbarui `docs/planning/progres.md` dan `docs/planning/riwayat-kontribusi.md`.
-3. Jika platform final adalah Railway, samakan penyebutan hosting di `docs/SRS_NotaWarung.md.txt` → regenerasi `docs/SRS.pdf`, `docs/arsitektur/arsitektur.md`, dan diagram deployment (`docs/arsitektur/diagram/deployment.mmd` → render PNG).
+3. Penyelarasan hosting ke Railway sudah dilakukan (28 Desember 2026): `docs/SRS_NotaWarung.md.txt` → `docs/SRS.pdf`, `docs/arsitektur/arsitektur.md`, dan diagram deployment (`docs/arsitektur/diagram/deployment.mmd` → `deployment.png`).
 4. Commit dan push perubahan dokumentasi.
 
 ## 7. Troubleshooting
@@ -151,5 +151,5 @@ curl -i -b cookie.txt "https://<domain-lengkap>/api/reports/daily?from=2026-12-2
 | Container berhenti: `SESSION_SECRET wajib diisi (minimal 16 karakter)` | Tambahkan `SESSION_SECRET` minimal 16 karakter. |
 | Build npm gagal karena jaringan | Dockerfile sudah memakai retry/timeout; klik **Redeploy** atau ulangi `railway up`. |
 | Login 401 `AUTH_INVALID` | Seed belum jalan atau basis data bukan milik layanan ini; cek log `db:seed` dan pastikan `DATABASE_URL` benar. |
-| Link terbuka lama | Paket gratis dapat menidurkan layanan; tunggu ±1 menit lalu muat ulang. |
-| Railway meminta verifikasi/pembayaran dan tidak bisa dipakai | Alternatif: Render Web Service (Dockerfile `server/Dockerfile`, root repo) + PostgreSQL Neon, atau layanan cloud lain yang mendukung Docker; sesuaikan dokumentasi hosting. |
+| Link terbuka lama | Paket gratis dapat menidurkan layanan (5–10 menit tanpa aktivitas keluar); tunggu beberapa saat lalu muat ulang. |
+| Railway meminta verifikasi/pembayaran dan tidak bisa dipakai | Alternatif: layanan cloud lain yang mendukung Docker (Dockerfile `server/Dockerfile`, root repo) dan PostgreSQL terkelola; sesuaikan dokumentasi hosting. |

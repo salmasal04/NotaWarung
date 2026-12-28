@@ -15,7 +15,7 @@ Dokumen ini adalah panduan wajib untuk AI saat bekerja di repositori **NotaWarun
  3. Struktur & Teknologi
 - **Backend:** Node.js 22 LTS, Express, TypeScript, Zod, Prisma (`server/prisma/`), uji Vitest & Supertest (`server/tests/`).
 - **Frontend:** React + Vite + TypeScript (`client/src/`), disajikan oleh server Express yang sama (satu layanan per produk, tanpa CORS rumit).
-- **Database:** PostgreSQL (Neon di cloud, Docker Compose di lokal). Prisma adalah satu-satunya pintu akses data.
+- **Database:** PostgreSQL (Railway di cloud, Docker Compose di lokal). Prisma adalah satu-satunya pintu akses data.
 - **Lapisan modul server:** `route` -> `service` -> akses data (Prisma). Aturan bisnis dan perhitungan total hanya boleh di `service` (uang disimpan sebagai bilangan bulat rupiah).
 
  4. Aturan Validasi & Keamanan

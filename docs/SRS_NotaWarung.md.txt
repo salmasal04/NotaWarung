@@ -1,6 +1,6 @@
 # SRS: Lini Produk Pencatatan Pesanan NotaWarung
 
-26 Desember 2026 — Kelompok NotaWarung, Rekayasa Perangkat Lunak Spesifik Domain
+28 Desember 2026 — Kelompok NotaWarung, Rekayasa Perangkat Lunak Spesifik Domain
 
 ## Identitas dokumen
 
@@ -9,7 +9,7 @@
 | Nama Produk/Lini Produk | NotaWarung, lini produk pencatatan pesanan warung makan sederhana |
 | Domain | Warung |
 | Nama Tim | Muhammad Rizqi Insani (10223062), Anita Dewi Permani (10223057), Salma Salsabila (10223084) |
-| Versi | 1.1 (diselaraskan dengan implementasi dan hasil revisi 26 Desember 2026) |
+| Versi | 1.2 (diselaraskan dengan implementasi dan deployment Railway, 28 Desember 2026) |
 
 ## 1. Pendahuluan
 
@@ -80,7 +80,7 @@ Pelanggan adalah pihak di luar sistem. Datanya dicatat oleh staf pada pesanan. D
 
 - Klien: versi terbaru Chrome, Edge, Firefox, atau Safari, di layar dengan lebar 360 px ke atas.
 - Server: di cloud, berupa satu layanan Node.js 22 LTS dalam container dengan basis data PostgreSQL terkelola. Setiap produk punya layanan, basis data, dan alamat HTTPS sendiri.
-- Jaringan: warung butuh koneksi internet (Wi-Fi atau data seluler) karena server ada di cloud. Layanan cloud gratis dapat tertidur saat lama tidak dipakai, sehingga permintaan pertama bisa memakan waktu sekitar satu menit.
+- Jaringan: warung butuh koneksi internet (Wi-Fi atau data seluler) karena server ada di cloud. Pada paket gratis Railway, layanan dapat tertidur setelah 5–10 menit tanpa aktivitas keluar dan bangun saat permintaan berikutnya; selama masa trial layanan tetap aktif.
 
 ### 2.4 Batasan
 
@@ -456,7 +456,7 @@ Semua galat memakai satu bentuk: `{ "error": "ORDER_NOT_PAID", "message": "Pesan
 
 ## 8. Matriks keterlacakan
 
-Setiap fitur di model variabilitas terlacak ke kebutuhan, kelas domain, dan endpoint API yang mewujudkannya. Kolom Status diperbarui pada revisi 26 Desember 2026: seluruh kebutuhan fungsional sudah diimplementasikan dan diuji otomatis; pekerjaan yang tersisa adalah deployment/link publik dan verifikasi lingkungan produksi (lihat `docs/planning/progres.md`).
+Setiap fitur di model variabilitas terlacak ke kebutuhan, kelas domain, dan endpoint API yang mewujudkannya. Kolom Status diperbarui pada revisi 28 Desember 2026: seluruh kebutuhan fungsional sudah diimplementasikan dan diuji otomatis; produk Mini dan Lengkap sudah live di Railway dan diverifikasi, sedangkan Dapur opsional belum di-deploy (lihat `docs/planning/progres.md`).
 
 | Fitur | Jenis | Kebutuhan | Kelas domain | Endpoint | Status |
 |---|---|---|---|---|---|
@@ -486,7 +486,7 @@ Bagian inti dibangun lebih dulu, lalu produk terkecil (NotaWarung Mini) dirilis,
 | Basis data | PostgreSQL dengan Prisma ORM (`@prisma/adapter-pg`), migrasi di `server/prisma/migrations/`, seed di `server/prisma/seed.ts` | Satu pintu akses data bertipe, migrasi bernomor, dan seed data demo |
 | Pembaruan layar | Polling tiap 5 detik | Lebih sederhana dari WebSocket dan cukup untuk kebutuhan warung |
 | Pengujian | Vitest, Supertest, `@vitest/coverage-v8` | Uji unit dan uji API, ambang cakupan baris 60%, dijalankan untuk tiga konfigurasi |
-| Hosting | Render (aplikasi) dan Neon (PostgreSQL), deploy lewat GitHub | Ada paket gratis, satu layanan dan satu basis data per produk (NFR-10) |
+| Hosting | Railway (web service Docker + PostgreSQL per produk), deploy lewat GitHub atau Railway CLI | Satu layanan dan satu basis data per produk dengan domain HTTPS (NFR-10); konfigurasi di `railway.json` |
 | Pemodelan fitur | Diagram gambar tangan atau FeatureIDE | Memeriksa model fitur dan konfigurasi |
 
 ### 9.2 Cara variabilitas diwujudkan
@@ -523,7 +523,7 @@ Batas pengumpulan adalah 8 Januari 2027 pukul 23.59 WIB, jadi iterasinya pendek 
 3. 1 sampai 4 Januari, pembayaran dan rekap: FR-PAY-01, FR-PAY-02, FR-PAY-05, FR-PAY-06, FR-PAY-07, FR-REP-01, FR-REP-02, FR-CFG-03. Rilis produk P1, NotaWarung Mini, di cloud.
 4. 5 sampai 7 Januari, fitur variabel dan penutupan: FR-MENU-03, FR-ORD-08, FR-PAY-03, FR-PAY-04, FR-KDS-01, FR-KDS-02, FR-REP-03. Rilis produk P3, NotaWarung Lengkap, di cloud. Uji semua konfigurasi, perbarui kolom Status di bagian 8, lengkapi README dan dokumentasi.
 
-Status per 26 Desember 2026: implementasi dan pengujian seluruh kebutuhan fungsional telah selesai (44 uji otomatis lulus, cakupan baris 88%+, build client berhasil). Sisa pekerjaan adalah deployment dua produk ke cloud, pengisian link live di README/GitHub About, dan verifikasi akun demo di lingkungan publik; rincian ada di `docs/planning/progres.md`.
+Status per 28 Desember 2026: implementasi dan pengujian seluruh kebutuhan fungsional telah selesai (44 uji otomatis lulus, cakupan baris 88%+, build client berhasil). Produk Mini (`https://app-production-7a9d3848.up.railway.app`) dan Lengkap (`https://notawarung-production.up.railway.app`) sudah live di Railway dan diverifikasi akun demo serta fiturnya; Dapur opsional belum di-deploy, dan GitHub About masih perlu diisi owner repo. Rincian ada di `docs/planning/progres.md`.
 
 ## Daftar pustaka
 

@@ -86,6 +86,7 @@ Perbarui dokumentasi agar konsisten dengan implementasi terbaru:
 | Area | Dihasilkan AI | Diverifikasi / Direvisi oleh kelompok |
 |---|---|---|
 | SRS versi 1.1 (`docs/SRS_NotaWarung.md.txt`, `docs/SRS.pdf`) | Draf penyelarasan istilah, tabel, Gherkin, matriks keterlacakan, contoh JSON, tata letak PDF | Anggota meninjau kesesuaian dengan domain Tugas 1, memutuskan tidak mengubah skema Prisma, menyetujui perubahan SRS/arsitektur/diagram |
+| SRS versi 1.2 (`docs/SRS_NotaWarung.md.txt`, `docs/SRS.pdf`) | Penyelarasan hosting SRS, arsitektur, dan diagram dari Render + Neon ke Railway (NFR-10) | Disetujui tim; kebutuhan fungsional/nonfungsional tidak diubah |
 | Diagram SRS (`docs/diagram-srs/*.svg`) | Gambar SVG model domain dan model fitur | Diperiksa kesesuaian relasi/atribut dengan `schema.prisma` |
 | Diagram arsitektur (`docs/arsitektur/diagram/*.mmd`, `*.png`) | Sumber Mermaid dan render PNG via mermaid-cli + Chrome | Diperiksa kesesuaian dengan struktur folder dan alur nyata |
 | Implementasi `FR-PAY-05` (`orders.service.ts`, `payments.service.ts`) | Kode validasi bersama, nested payment atomik, pesan galat baru | Diuji dengan `orders-create.api.test.ts`; dicek tidak ada perubahan skema; alur UI disesuaikan |
@@ -93,7 +94,7 @@ Perbarui dokumentasi agar konsisten dengan implementasi terbaru:
 | Loader konfigurasi & `batasanFitur.ts` | Pencarian kandidat path, aturan C1/C2 sebagai data | Diuji `config.test.ts`; konfigurasi resmi lolos |
 | Uji otomatis & coverage | Uji baru dan konfigurasi `vitest.config.ts` | Dijalankan di Docker; 44 uji lulus, coverage ±88% |
 | README, `docs/api`, `docs/planning`, `docs/penggunaan-ai` | Draf isi dan struktur | Tim meninjau fakta (nama/NIM, akun demo, status link live, riwayat commit) |
-| Deployment, link live, GitHub About | Tidak dikerjakan AI | Dikerjakan Anita secara manual di Render/Neon/GitHub |
+| Deployment, link live, GitHub About | Tidak dikerjakan AI | Dikerjakan Anita secara manual di Railway/GitHub |
 
 Contoh revisi manusia/keputusan tim terhadap usulan AI:
 

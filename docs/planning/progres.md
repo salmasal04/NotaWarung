@@ -61,7 +61,7 @@ Seluruh 28 kebutuhan fungsional sudah diimplementasikan dan diuji otomatis.
 | NFR-07 (rupiah bulat, total di server) | Terpenuhi | Total dihitung di service; `unitPrice` disalin |
 | NFR-08 (modul fitur terpisah) | Terpenuhi | `features/kategori-menu`, `layar-dapur`, `ekspor-csv` |
 | NFR-09 (uji tiap Must, coverage ≥60%) | Terpenuhi | 44 uji, coverage ±88%, ambang di `vitest.config.ts`, CI matriks |
-| NFR-10 (deploy otomatis, satu perintah lokal) | Sebagian | Lokal: `docker compose up` & `railway up` berhasil; cloud auto-deploy GitHub belum aktif (`NO_INSTALLATION` — GitHub App Railway perlu dipasang owner repo) |
+| NFR-10 (deploy otomatis, satu perintah lokal) | Sebagian | Lokal: `docker compose up` & `railway up` berhasil; GitHub App Railway sudah dipasang owner repo di `salmasal04/NotaWarung` (28 Des 2026), tetapi koneksi auto-deploy project live di akun Railway Anita belum terverifikasi |
 | NFR-11 (form tidak hilang saat galat jaringan) | Perlu uji formal | Form mempertahankan keranjang saat permintaan gagal; belum diuji dengan pembatasan jaringan |
 
 ## Langkah Tersisa Sebelum Pengumpulan
@@ -69,5 +69,5 @@ Seluruh 28 kebutuhan fungsional sudah diimplementasikan dan diuji otomatis.
 1. ✅ Deploy Mini (`mini.json`) dan Lengkap (`lengkap.json`) selesai dengan PostgreSQL terpisah; migrasi + seed berjalan otomatis saat container mulai (`b96b9e5`).
 2. ✅ Verifikasi login akun demo tiap peran dan perbedaan fitur di link publik (`/api/config`, rekap, CSV, layar dapur).
 3. ✅ Link live sudah terisi di `README.md`; **GitHub About (Website + Description) masih perlu diisi Salma** sebagai owner repo (`anitajaa1` hanya kolaborator).
-4. Perbarui `riwayat-kontribusi.md` (sudah), lalu commit/push perubahan dokumentasi bila disetujui tim; samakan penyebutan hosting di SRS/arsitektur dengan Railway **hanya setelah persetujuan tim** (`AGENTS.md` aturan 2).
-5. (Opsional) Pasang GitHub App Railway pada `salmasal04/NotaWarung` untuk mengaktifkan auto-deploy, deploy Dapur, dan jalankan uji kegunaan/kinerja formal (NFR-01/03/04/11).
+4. ✅ Penyelarasan hosting SRS/arsitektur/diagram ke Railway sudah dilakukan (versi SRS 1.2, 28 Des 2026) setelah persetujuan tim.
+5. (Opsional) Hubungkan/verifikasi GitHub App Railway pada project live akun Anita agar auto-deploy aktif; deploy Dapur; dan jalankan uji kegunaan/kinerja formal (NFR-01/03/04/11).

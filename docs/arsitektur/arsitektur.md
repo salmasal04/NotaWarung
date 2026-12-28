@@ -54,14 +54,14 @@ Aturan bisnis dan perhitungan total hanya berada di service. Frontend tidak meng
 | Bahasa | TypeScript | Satu bahasa di frontend dan backend; tipe membantu menangkap kesalahan lebih awal |
 | Frontend | React 18 + Vite 6 | Umum dipakai, build statis ringan |
 | Backend | Node.js 22 LTS, Express 4, Zod | Sederhana, cocok untuk REST API; Zod dipakai untuk request dan konfigurasi |
-| Basis data | PostgreSQL | Berjalan di cloud tanpa disk lokal; tersedia di Neon |
+| Basis data | PostgreSQL | Berjalan di cloud tanpa disk lokal; terkelola di Railway (satu instance per produk) atau Docker Compose di lokal |
 | Akses data | Prisma ORM 7 + `@prisma/adapter-pg` | Akses bertipe, migrasi bernomor di `server/prisma/migrations/`, `nested create` untuk operasi atomik, seed di `server/prisma/seed.ts` |
 | Autentikasi | `bcryptjs` + cookie `httpOnly` `nw_session` (12 jam) | Tidak menyimpan kata sandi mentah; sesi aman dari JavaScript klien |
 | Pembaruan layar | Polling 5 detik | Cukup untuk layar dapur dan daftar pesanan; sederhana diuji |
 | Pengujian | Vitest 5, Supertest, `@vitest/coverage-v8` | Uji unit service dan uji API; ambang cakupan baris 60% |
 | CI | GitHub Actions | Build, uji, dan coverage untuk tiga konfigurasi; type-check dan build client |
 | Kemasan | Dockerfile | Lingkungan sama di lokal dan cloud; satu image server+client |
-| Hosting | Render (web service) dan Neon (PostgreSQL) | Paket gratis tersedia; arsitektur berbasis container mudah dipindah |
+| Hosting | Railway (web service Docker + PostgreSQL) dengan konfigurasi `railway.json` | Satu project/layanan dan basis data per produk; domain HTTPS tersedia; arsitektur berbasis container mudah dipindah |
 
 ## 4. Struktur Repositori
 
@@ -206,43 +206,45 @@ Semua produk memakai **satu skema** di `server/prisma/schema.prisma` dengan migr
 
 - Minimal dua produk di-deploy publik, yaitu **Mini** dan **Lengkap**; **Dapur** dapat di-deploy tambahan atau dijalankan lokal.
 - Setiap produk adalah satu web service yang dibangun dari `server/Dockerfile` yang sama dengan `PRODUCT_CONFIG` berbeda. Image tersebut membangun frontend dan menyajikannya dari Express, sehingga satu layanan melayani UI dan API pada satu origin.
-- Setiap produk memakai basis data PostgreSQL terpisah (satu proyek Neon per produk).
-- Setiap push ke `main` memicu build dan deploy ulang di Render.
-- Tahap migrasi dan seed dijalankan sebelum server menerima trafik (di lokal oleh layanan `migrasi` pada `docker-compose.yml`; di cloud melalui perintah rilis/pre-deploy atau langkah deploy).
+- Setiap produk memakai basis data PostgreSQL terpisah (satu layanan PostgreSQL Railway per produk).
+- Integrasi GitHub Railway (GitHub App) memungkinkan deploy otomatis setiap push ke `main`; selama integrasi belum terhubung pada project, pembaruan dikirim lewat `railway up` atau redeploy manual.
+- Tahap migrasi dan seed dijalankan sebelum server menerima trafik: di lokal oleh layanan `migrasi` pada `docker-compose.yml`; di Railway oleh `startCommand` pada `railway.json` (`npm run db:migrate && npm run db:seed && node dist/app.js`) dengan healthcheck `/api/config` (toleransi 120 detik) dan restart `ON_FAILURE` maksimal 5 kali.
+- Status 28 Desember 2026: Mini (`https://app-production-7a9d3848.up.railway.app`) dan Lengkap (`https://notawarung-production.up.railway.app`) sudah live di Railway dengan PostgreSQL masing-masing; Dapur opsional belum di-deploy.
 
 ### 7.2 Variabel Lingkungan
 
 | Variabel | Fungsi | Contoh |
 |---|---|---|
 | `PRODUCT_CONFIG` | Nama/path berkas konfigurasi produk | `mini.json`, `config/products/lengkap.json` |
-| `DATABASE_URL` | Alamat PostgreSQL produk | dari dashboard Neon |
+| `DATABASE_URL` | Alamat PostgreSQL produk | referensi variabel PostgreSQL di dashboard Railway (mis. `Postgres.DATABASE_URL`) |
 | `SESSION_SECRET` | Kunci tanda tangan cookie sesi (minimal 16 karakter, berbeda tiap produk) | teks acak panjang |
-| `PORT` | Port server | biasanya diberikan platform |
+| `NODE_ENV` | Mode aplikasi; `production` mengaktifkan cookie `Secure` dan menyajikan build produksi | `production` |
+| `PORT` | Port server | `3000` (port target domain Railway) |
 | `TRUST_PROXY` | Jumlah hop proxy tepercaya untuk deteksi HTTPS cookie | default `1` |
 | `CLIENT_ORIGIN` | Daftar origin frontend bila beda origin (opsional) | `https://frontend.example` |
 
-Nilai rahasia disimpan di pengaturan layanan cloud dan tidak pernah masuk repositori.
+Nilai rahasia disimpan di variabel service Railway (atau `.env` lokal yang tidak di-commit) dan tidak pernah masuk repositori.
 
 ### 7.3 Urutan Saat Layanan Dijalankan
 
 1. Validator memeriksa bentuk berkas konfigurasi dan batasan C1/C2; jika gagal, proses berhenti dengan pesan galat.
 2. Pemeriksaan `SESSION_SECRET` (minimal 16 karakter) dan `DATABASE_URL`.
-3. Migrasi lalu seed dijalankan (di lokal otomatis oleh Compose; di cloud pada tahap rilis).
+3. Migrasi lalu seed dijalankan (di lokal otomatis oleh layanan `migrasi` Compose; di Railway oleh `startCommand` sebelum `node dist/app.js`).
 4. Server melayani `/api` dan frontend hasil build.
 
 ### 7.4 Pengujian Otomatis
 
 GitHub Actions menjalankan `npm run build` dan `npm run test:coverage` untuk matriks `PRODUCT_CONFIG` (`mini.json`, `dapur.json`, `lengkap.json`), serta type-check dan build frontend. `vitest.config.ts` menegakkan cakupan baris minimal 60% untuk `server/src/**/*.ts` (di luar generated/`db.ts`/`app.ts`). Status 26 Desember 2026: 44 uji lulus, cakupan baris ±88%.
 
-### 7.5 Batasan Layanan Gratis
+### 7.5 Batasan Layanan Railway
 
-| Layanan | Batasan | Dampak pada rancangan |
+| Rencana | Batasan | Dampak pada rancangan |
 |---|---|---|
-| Render web service gratis | Tidur setelah 15 menit tanpa permintaan, bangun ±1 menit; disk sementara; kuota jam per workspace | Buka link pertama bisa lambat; data tidak disimpan di disk |
-| Render PostgreSQL gratis | Kedaluwarsa 30 hari; satu per workspace | Tidak dipakai; basis data memakai Neon |
-| Neon paket gratis | Compute tidur setelah 5 menit tanpa aktivitas; penyimpanan 1 GB per proyek; banyak proyek diizinkan | Satu proyek per produk; permintaan pertama setelah lama diam lebih lambat |
+| Railway Trial (akun baru) | Kredit sekali $5 untuk 30 hari; maksimal 2 replika, 1 GB RAM, 2 vCPU per layanan; layanan tidak tidur saat idle | Dipakai selama masa trial; setelah 30 hari atau kredit habis layanan berhenti kecuali beralih ke Free atau upgrade Hobby |
+| Railway Free | $5 penggunaan per bulan; 1 project maksimal 3 layanan; 1 vCPU dan 0.5 GB RAM per layanan; layanan dan PostgreSQL tidur setelah 5–10 menit tanpa aktivitas keluar lalu bangun saat permintaan | Permintaan pertama setelah tidur lebih lambat; bila $5 habis layanan berhenti sampai siklus berikutnya; volume Trial dihapus 30 hari setelah kedaluwarsa |
+| Railway Hobby | $5 per bulan termasuk $5 penggunaan; layanan selalu aktif | Opsi bila layanan perlu selalu aktif; belum dipilih untuk proyek |
 
-Jangan membuka link produk lewat pemantau otomatis yang terus menembak, karena kuota jam layanan gratis dipakai bersama.
+Jangan membuka link produk lewat pemantau otomatis yang terus menembak, karena kredit penggunaan ($5) dipakai bersama oleh layanan aplikasi dan basis data.
 
 ## 8. Keamanan dan Mutu
 
@@ -268,7 +270,7 @@ Jangan membuka link produk lewat pemantau otomatis yang terus menembak, karena k
 
 | Risiko | Dampak | Penanganan |
 |---|---|---|
-| Layanan gratis tidur/berubah aturan | Link lambat atau mati saat penilaian | Uji link sebelum batas waktu; catatan di README |
+| Kredit/rencana Railway habis atau aturan berubah | Layanan tidur, lambat, atau berhenti saat penilaian | Pilih rencana yang sesuai, uji link sebelum batas waktu; catatan di README |
 | Konfigurasi tidak valid | Produk gagal berjalan | Validator dengan pesan jelas; CI menguji semua konfigurasi |
 | Kode dan SRS tidak sinkron | Keterlacakan buruk | ID kebutuhan di uji, commit, dan dokumen; tinjauan berkala |
 | Cakupan terlalu besar | Fitur tidak selesai | Utamakan inti, lalu fitur variabel; status dicatat di `docs/planning/progres.md` |
@@ -291,6 +293,6 @@ Daftar endpoint lengkap beserta contoh permintaan dan jawabannya ada di [`docs/a
 
 ## Sumber
 
-- Render. *Deploy for Free*. https://render.com/docs/free (diakses 20 Desember 2026).
-- Neon. *Neon Free plan*. https://neon.com/docs/introduction/free-plan (diakses 20 Desember 2026).
+- Railway. *Config as Code*. https://docs.railway.com/reference/config-as-code (diakses 28 Desember 2026).
+- Railway. *Pricing Plans* dan *Free Plan*. https://docs.railway.com/reference/pricing/plans ; https://docs.railway.com/pricing/free-plan (diakses 28 Desember 2026).
 - Prisma. *Prisma ORM Documentation*. https://www.prisma.io/docs (diakses 26 Desember 2026).

@@ -1,6 +1,6 @@
 # Catatan Penyelarasan SRS, Kode, dan Dokumen — NotaWarung
 
-Berkas ini mencatat ketidaksesuaian yang ditemukan antara SRS, kode, dan dokumen pendukung, beserta keputusan penyelesaiannya. Sejak revisi SRS versi 1.1 (26 Desember 2026), SRS (`docs/SRS.pdf`) sudah diselaraskan dengan implementasi. SRS lama diarsipkan sebagai `docs/SRS_NotaWarung.pdf` dan tidak diubah.
+Berkas ini mencatat ketidaksesuaian yang ditemukan antara SRS, kode, dan dokumen pendukung, beserta keputusan penyelesaiannya. Sejak revisi SRS versi 1.1 (26 Desember 2026), SRS (`docs/SRS.pdf`) sudah diselaraskan dengan implementasi. SRS lama diarsipkan sebagai `docs/SRS_NotaWarung.pdf` dan tidak diubah. Revisi 1.2 (28 Desember 2026) menyelaraskan penyebutan hosting dari Render + Neon ke Railway tanpa mengubah kebutuhan fungsional maupun nonfungsional.
 
 ## 1. Penyelarasan Identitas dan Model
 
@@ -44,9 +44,9 @@ Berkas ini mencatat ketidaksesuaian yang ditemukan antara SRS, kode, dan dokumen
 | Uji formal NFR-01 (beban), NFR-03 (kegunaan), NFR-04 (responsif perangkat), NFR-11 (gangguan jaringan) | Belum diformalkan | Opsional sebelum batas waktu; catat hasil di `docs/planning/progres.md` |
 | Model pendukung `Outlet`, `DiningTable`, `PointEntry` | Ada di skema, belum punya endpoint | Dinyatakan di SRS bagian 3.5 sebagai disiapkan untuk pengembangan lanjutan |
 | Seed otomatis saat startup aplikasi | **Sudah otomatis sejak `b96b9e5`** | `CMD` `server/Dockerfile` menjalankan migrasi + `npm run db:seed` sebelum server (`FR-CFG-03`); pada Docker Compose lokal tetap ada layanan `migrasi` |
-| Auto-deploy Railway (NFR-10) | **Belum aktif** | `serviceInstanceAutoDeployStatus` = `NO_INSTALLATION` untuk Mini & Lengkap; Salma perlu memasang GitHub App Railway pada `salmasal04/NotaWarung` (lihat `docs/planning/deploy-railway.md` Opsi A) |
-| Commit kontribusi Anita | Sudah ada (`b96b9e5`, Dockerfile & startCommand, 27 Des) | Perubahan dokumentasi live 28 Des ada di working tree lokal; belum di-commit/push |
-| `AGENTS.md` aturan lingkungan | Tetap berlaku | Tidak diubah dalam batch ini |
+| Auto-deploy Railway (NFR-10) | **Belum terverifikasi** | GitHub App Railway sudah dipasang owner repo pada `salmasal04/NotaWarung` (28 Des 2026); project live di akun Railway Anita masih perlu dihubungkan/diverifikasi agar push `main` memicu deploy (lihat `docs/planning/deploy-railway.md` Opsi A) |
+| Commit kontribusi Anita | Sudah ada (`b96b9e5`, Dockerfile & startCommand, 27 Des; `1f6f071`, dokumentasi live, 28 Des) | Sudah di-push ke `main`; penyelarasan Railway ditambahkan di commit dokumentasi berikutnya |
+| `AGENTS.md` aturan lingkungan | Tetap berlaku | Diperbarui penyebutan database cloud dari Neon ke Railway (28 Des 2026) |
 
 ## 5. Keterlacakan Uji
 
